@@ -117,14 +117,23 @@ export function HeroTopBar({
           </nav>
         </div>
 
-        {/* Center: Stacked 2-Line Swiss Wordmark + 340px Search Pill */}
+        {/* Center: Editorial Logo Mark + Wordmark + 340px Search Pill */}
         <div className="flex flex-col items-center gap-2.5 pointer-events-auto flex-1 md:flex-initial w-full max-w-[340px]">
           <Link
             href="/"
-            className="text-center font-heading font-bold text-[22px] sm:text-[25px] leading-[0.86] tracking-[-0.04em] text-[var(--ink)] py-0.5"
+            className="inline-flex items-center gap-2.5 min-h-[44px] py-0.5 group"
           >
-            <span className="block">Paper</span>
-            <span className="block">and Peach</span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo-compact.svg"
+              alt="Logo Paper and Peach"
+              width={34}
+              height={34}
+              className="w-[34px] h-[34px] aspect-square shrink-0 transition-transform duration-200 group-hover:scale-105"
+            />
+            <span className="font-heading font-extrabold text-[19px] sm:text-[21px] leading-none tracking-[-0.04em] uppercase text-[var(--ink)]">
+              PAPER &amp; PEACH
+            </span>
           </Link>
 
           <div ref={searchBoxRef} className="relative w-full md:w-[340px]">

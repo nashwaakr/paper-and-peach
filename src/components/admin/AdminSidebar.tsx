@@ -92,14 +92,23 @@ export function AdminSidebar({
   const railContent = (
     <div className="flex flex-col h-full bg-[var(--surface)] border-r border-[var(--line)] p-5">
       {/* Wordmark */}
-      <div className="flex items-start justify-between gap-2 pb-6 mb-5 border-b border-[var(--line)]">
+      <div className="flex items-center justify-between gap-2 pb-5 mb-5 border-b border-[var(--line)]">
         <Link
           href="/admin"
           onClick={onCloseMobile}
-          className="font-heading font-bold text-[22px] leading-[0.88] tracking-[-0.04em] text-[var(--ink)]"
+          className="inline-flex items-center gap-2.5 min-h-[44px]"
         >
-          <span className="block">Paper</span>
-          <span className="block">and Peach</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo-compact.svg"
+            alt="Logo Paper and Peach"
+            width={34}
+            height={34}
+            className="w-[34px] h-[34px] aspect-square shrink-0"
+          />
+          <span className="font-heading font-extrabold text-[17px] leading-none tracking-[-0.04em] uppercase text-[var(--ink)]">
+            PAPER &amp; PEACH
+          </span>
         </Link>
         <button
           type="button"

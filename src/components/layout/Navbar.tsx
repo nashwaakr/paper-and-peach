@@ -42,11 +42,20 @@ export function Navbar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         <Link
           href="/"
-          className="inline-flex flex-col justify-center shrink-0 min-h-[44px] font-heading font-bold text-[20px] leading-[0.88] tracking-[-0.04em] text-[var(--ink)]"
+          className="inline-flex items-center gap-3 shrink-0 min-h-[44px] pr-4 border-r border-stone-300 group"
           onClick={() => setMobileOpen(false)}
         >
-          <span>Paper</span>
-          <span>and Peach</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo-compact.svg"
+            alt="Logo Paper and Peach"
+            width={36}
+            height={36}
+            className="w-9 h-9 aspect-square shrink-0 transition-transform duration-200 group-hover:scale-105"
+          />
+          <span className="font-heading font-extrabold text-[18px] sm:text-[20px] leading-none tracking-[-0.04em] uppercase text-[var(--ink)]">
+            PAPER &amp; PEACH
+          </span>
         </Link>
 
         <nav aria-label="Navigasi utama" className="hidden md:flex items-center gap-1">
@@ -57,10 +66,10 @@ export function Navbar() {
                 key={link.href}
                 href={link.href}
                 aria-current={active ? 'page' : undefined}
-                className={`px-3.5 py-2 min-h-[40px] inline-flex items-center rounded-full text-sm transition-colors ${
+                className={`px-3.5 py-2 min-h-[44px] inline-flex items-center rounded-full text-sm font-semibold transition-colors ${
                   active
-                    ? 'bg-[var(--ink)] text-white font-medium'
-                    : 'text-[var(--mute)] font-medium hover:text-[var(--ink)] hover:bg-[var(--surface)]'
+                    ? 'bg-[var(--ink)] text-white'
+                    : 'text-[var(--mute)] hover:text-[var(--ink)] hover:bg-[var(--surface)]'
                 }`}
               >
                 {link.label}

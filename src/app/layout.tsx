@@ -7,7 +7,7 @@ import "./globals.css";
 const interTight = Inter_Tight({
   variable: "--font-inter-tight",
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
+  weight: ["500", "600", "700", "800"],
 });
 
 const inter = Inter({
@@ -17,9 +17,16 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Paper and Peach | Custom Pins, Stickers & Photobooth",
-  description:
-    "Desain pin custom, stiker die-cut, dan photostrip langsung dari browser. Pesan langsung tanpa perlu membuat akun.",
+  title: "Paper & Peach | Creative Brand",
+  description: "Custom sticker packs, pins, and creative photobooth experience.",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon.png", type: "image/png", sizes: "512x512" },
+    ],
+    apple: [{ url: "/icon.png", sizes: "512x512", type: "image/png" }],
+    shortcut: "/favicon.ico",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

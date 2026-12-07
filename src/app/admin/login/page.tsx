@@ -71,10 +71,19 @@ function AdminLoginForm() {
         <div className="bg-[var(--surface)] border border-[var(--line)] rounded-[20px] p-6 sm:p-8">
           <div className="flex items-start justify-between gap-4 pb-6 mb-6 border-b border-[var(--line)]">
             <div>
-              <p className="font-heading font-bold text-[22px] leading-[0.88] tracking-[-0.04em] text-[var(--ink)]">
-                <span className="block">Paper</span>
-                <span className="block">and Peach</span>
-              </p>
+              <div className="inline-flex items-center gap-2.5">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/logo-compact.svg"
+                  alt="Logo Paper and Peach"
+                  width={36}
+                  height={36}
+                  className="w-9 h-9 aspect-square shrink-0"
+                />
+                <p className="font-heading font-extrabold text-[18px] leading-none tracking-[-0.04em] uppercase text-[var(--ink)]">
+                  PAPER &amp; PEACH
+                </p>
+              </div>
               <h1 className="font-heading font-semibold text-2xl tracking-[-0.04em] text-[var(--ink)] mt-5">
                 Masuk Panel Admin
               </h1>

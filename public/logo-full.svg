@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Logo Paper and Peach">
+  <defs>
+    <!-- Arc paths for editorial circular typography -->
+    <path id="pp-top-left" d="M 88 268 A 168 168 0 0 1 218 93" fill="none" />
+    <path id="pp-top-right" d="M 294 93 A 168 168 0 0 1 424 268" fill="none" />
+    <path id="pp-bottom-arc" d="M 74 274 A 184 184 0 0 0 438 274" fill="none" />
+  </defs>
+
+  <!-- Warm paper circular badge -->
+  <circle cx="256" cy="256" r="246" fill="#F4F1EA" />
+  <circle cx="256" cy="256" r="236" fill="none" stroke="#141414" stroke-width="3.2" />
+  <circle cx="256" cy="256" r="224" fill="none" stroke="#141414" stroke-width="1.8" />
+
+  <!-- Top Editorial Typography: PAPER AND PEACH -->
+  <g fill="#141414" font-family="'Inter Tight', 'Helvetica Neue', Arial, sans-serif" font-weight="800">
+    <text font-size="52" letter-spacing="-1">
+      <textPath href="#pp-top-left" startOffset="54%" text-anchor="middle">PAPER</textPath>
+    </text>
+    <text x="256" y="120" font-size="33" letter-spacing="-0.8" text-anchor="middle">AND</text>
+    <path d="M 225 131 Q 241 124 256 129 Q 271 134 287 127" fill="none" stroke="#141414" stroke-width="4.2" stroke-linecap="round" />
+    <text font-size="52" letter-spacing="-1">
+      <textPath href="#pp-top-right" startOffset="46%" text-anchor="middle">PEACH</textPath>
+    </text>
+  </g>
+
+  <!-- Subtle Tote Strap & Pin Pocket Accents (Right Background) -->
+  <g fill="none" stroke="#141414" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 284 176 L 278 228" stroke-width="3.2" />
+    <path d="M 326 184 L 316 254" stroke-width="3.2" />
+    <path d="M 300 180 L 293 238" stroke-width="1.8" stroke-dasharray="6 5" />
+    <path d="M 315 182 L 307 244" stroke-width="1.8" stroke-dasharray="6 5" />
+    <path d="M 320 232 Q 350 241 378 245" stroke-width="3" />
+    <path d="M 320 242 Q 348 250 375 254" stroke-width="1.6" stroke-dasharray="5 5" />
+    <path d="M 318 322 Q 346 330 374 333" stroke-width="2.8" />
+    <path d="M 318 332 Q 344 338 368 341" stroke-width="1.6" stroke-dasharray="5 5" />
+
+    <!-- Mini Star Pin -->
+    <path d="M 353 245 L 360 258 L 374 260 L 364 270 L 366 284 L 353 277 L 340 284 L 343 270 L 333 260 L 347 258 Z" fill="#FBFAF6" stroke-width="2.8" />
+    <circle cx="348" cy="264" r="1.8" fill="#141414" stroke="none" />
+    <circle cx="358" cy="264" r="1.8" fill="#141414" stroke="none" />
+    <path d="M 351 269 Q 353 272 355 269" stroke-width="1.8" />
+
+    <!-- Mini Heart Pin -->
+    <path d="M 361 299 C 357 293 349 294 349 301 C 349 307 356 312 361 317 C 366 312 373 307 373 301 C 373 294 365 293 361 299 Z" fill="#FBFAF6" stroke-width="2.8" />
+  </g>
+
+  <!-- Peach Mascot Body (Linear Editorial Ink Style) -->
+  <g stroke="#141414" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Main peach silhouette -->
+    <path
+      d="M 256 364 C 194 364 150 326 150 272 C 150 225 184 196 226 204 C 242 207 250 214 256 222 C 263 212 274 204 294 204 C 330 204 352 232 352 272 C 352 326 314 364 256 364 Z"
+      fill="#F4F1EA"
+      stroke-width="4.5"
+    />
+    <!-- Inner left contour highlight stroke -->
+    <path d="M 168 256 C 164 278 168 302 182 322" fill="none" stroke-width="2.4" />
+    <path d="M 176 238 C 174 242 172 246 171 250" fill="none" stroke-width="2.4" />
+
+    <!-- Peach top cleft line -->
+    <path d="M 256 222 C 263 231 268 242 269 253" fill="none" stroke-width="3.6" />
+
+    <!-- Stem -->
+    <path d="M 252 216 C 252 201 255 191 261 186" fill="none" stroke-width="4.2" />
+
+    <!-- Leaf (Left) -->
+    <path
+      d="M 248 211 C 228 190 198 190 169 204 C 185 224 214 234 248 211 Z"
+      fill="#F4F1EA"
+      stroke-width="4"
+    />
+    <path d="M 244 211 C 222 208 202 209 183 211" fill="none" stroke-width="2.4" />
+
+    <!-- Subtle Soft Blush Pink Cheeks (Only playful tint) -->
+    <g stroke="none">
+      <ellipse cx="215" cy="296" rx="17" ry="10" fill="#F2B5AE" fill-opacity="0.58" transform="rotate(-10 215 296)" />
+      <ellipse cx="305" cy="282" rx="16" ry="9.5" fill="#F2B5AE" fill-opacity="0.58" transform="rotate(-10 305 282)" />
+    </g>
+    <!-- Delicate cheek hatch lines -->
+    <g stroke="#D47E76" stroke-width="1.6" opacity="0.7">
+      <line x1="208" y1="299" x2="211" y2="293" />
+      <line x1="214" y1="299" x2="217" y2="293" />
+      <line x1="220" y1="298" x2="223" y2="292" />
+      <line x1="298" y1="285" x2="301" y2="279" />
+      <line x1="304" y1="284" x2="307" y2="278" />
+      <line x1="310" y1="283" x2="313" y2="277" />
+    </g>
+
+    <!-- Eyes & Happy Smile -->
+    <circle cx="234" cy="276" r="5.2" fill="#141414" stroke="none" />
+    <circle cx="292" cy="266" r="5.2" fill="#141414" stroke="none" />
+    <path d="M 258 274 C 260 284 272 283 273 272" fill="none" stroke-width="3.6" />
+
+    <!-- Curled Sticker Sheet Held by Mascot -->
+    <g>
+      <path
+        d="M 250 302 Q 288 292 325 287 C 330 302 324 316 320 330 C 316 344 323 358 332 367 Q 294 378 258 388 C 246 376 244 358 248 342 C 252 327 254 314 250 302 Z"
+        fill="#FBFAF6"
+        stroke-width="3.8"
+      />
+      <!-- Curled top-left corner flap -->
+      <path d="M 250 302 C 241 305 241 314 251 313" fill="#F4F1EA" stroke-width="3.2" />
+
+      <!-- STICKERS mini header -->
+      <text
+        x="289"
+        y="313"
+        fill="#141414"
+        stroke="none"
+        font-family="'Inter Tight', 'Helvetica Neue', Arial, sans-serif"
+        font-weight="800"
+        font-size="14"
+        letter-spacing="0.4"
+        text-anchor="middle"
+        transform="rotate(-9 289 313)"
+      >STICKERS</text>
+      <path d="M 259 322 Q 290 315 319 311" fill="none" stroke-width="2" />
+
+      <!-- Mini sticker icons on sheet -->
+      <circle cx="268" cy="336" r="7" fill="none" stroke-width="2.2" />
+      <path d="M 288 327 C 282 327 281 335 287 336 C 293 337 295 327 288 327 Z" fill="none" stroke-width="2.2" />
+      <circle cx="308" cy="329" r="6.5" fill="none" stroke-width="2.2" />
+      <path d="M 267 351 L 270 356 L 275 357 L 271 361 L 272 366 L 267 363 L 262 366 L 263 361 L 259 357 L 264 356 Z" fill="none" stroke-width="2" />
+      <path d="M 289 349 C 287 345 282 346 282 350 C 282 354 286 357 289 359 C 292 357 296 354 296 350 C 296 346 291 345 289 349 Z" fill="none" stroke-width="2" />
+      <rect x="302" y="346" width="12" height="14" rx="2.5" fill="none" stroke-width="2.1" transform="rotate(-8 308 353)" />
+      <circle cx="277" cy="374" r="6" fill="none" stroke-width="2.1" />
+      <path d="M 294 373 Q 300 368 306 373" fill="none" stroke-width="2.1" />
+    </g>
+
+    <!-- Left & Right Little Arms Holding Sticker Sheet -->
+    <path d="M 207 325 C 222 337 240 340 255 332 C 258 329 257 324 252 324 C 242 328 228 328 216 318" fill="#F4F1EA" stroke-width="3.8" />
+    <path d="M 322 316 C 330 314 333 323 324 326 C 319 327 317 320 322 316 Z" fill="#F4F1EA" stroke-width="3.6" />
+  </g>
+
+  <!-- Bottom Editorial Typography: STICKER PACKS & PINS -->
+  <text fill="#141414" font-family="'Inter Tight', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="31" letter-spacing="1.6">
+    <textPath href="#pp-bottom-arc" startOffset="50%" text-anchor="middle">STICKER PACKS &amp; PINS</textPath>
+  </text>
+</svg>
