@@ -81,14 +81,30 @@ export async function addImageFromUrl(canvas: Canvas, url: string) {
   canvas.requestRenderAll();
 }
 
-export async function addImageFromFile(canvas: Canvas, file: File) {
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-  await addImageFromUrl(canvas, dataUrl);
+/** Jumlah objek buatan pengguna di canvas (latar tidak dihitung). */
+export function countDesignObjects(canvas: Canvas) {
+  return Math.max(0, canvas.getObjects().length - 1);
+}
+
+/** Pas-kan gambar terpilih ke area stiker: 'fit' = utuh, 'fill' = penuh (sisi lebih ditutup bentuk). */
+export function fitSelectedImage(canvas: Canvas, mode: 'fit' | 'fill') {
+  const obj = canvas.getActiveObject();
+  if (!obj || obj.type?.toLowerCase() !== 'image') return;
+  const w = obj.width || 1;
+  const h = obj.height || 1;
+  const pick = mode === 'fit' ? Math.min : Math.max;
+  const scale = pick(canvas.getWidth() / w, canvas.getHeight() / h);
+  obj.set({ scaleX: scale, scaleY: scale, angle: 0 });
+  canvas.centerObject(obj);
+  obj.setCoords();
+  canvas.requestRenderAll();
+}
+
+/** Hasil desain sebagai data URL PNG (area di luar bentuk stiker transparan). */
+export function exportDataUrl(canvas: Canvas, multiplier = 1) {
+  canvas.discardActiveObject();
+  canvas.requestRenderAll();
+  return canvas.toDataURL({ format: 'png', multiplier, quality: 1 });
 }
 
 export async function addText(

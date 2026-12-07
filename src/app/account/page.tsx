@@ -1,119 +1,364 @@
 'use client';
-import React, { useState } from 'react';
-import { Package, Heart, Camera, MapPin, User, LogOut } from 'lucide-react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { Package, Search, RefreshCw, Truck, MessageCircle, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
+import {
+  useOrderStore,
+  ORDER_STATUS_LABEL,
+  normalizeOrderStatus,
+  type Order,
+  type OrderStatus,
+} from '@/store/useOrderStore';
+import { useHydrated } from '@/lib/useHydrated';
+import { formatPrice } from '@/lib/pricing';
+import { buildWhatsAppLink } from '@/lib/whatsapp';
 
-type TabId = 'orders' | 'designs' | 'photobooth' | 'addresses' | 'profile';
+const PROGRESS_STEPS: OrderStatus[] = [
+  'awaiting_payment',
+  'processing',
+  'in_production',
+  'shipped',
+  'completed',
+];
 
-export default function AccountPage() {
-  const [activeTab, setActiveTab] = useState<TabId>('orders');
-  
-  const tabs = [
-    { id: 'orders', label: 'My Orders', icon: <Package className="w-5 h-5" /> },
-    { id: 'designs', label: 'Saved Designs', icon: <Heart className="w-5 h-5" /> },
-    { id: 'photobooth', label: 'Photobooth Gallery', icon: <Camera className="w-5 h-5" /> },
-    { id: 'addresses', label: 'Addresses', icon: <MapPin className="w-5 h-5" /> },
-    { id: 'profile', label: 'Profile Settings', icon: <User className="w-5 h-5" /> },
-  ];
+function getBadgeVariant(status: OrderStatus): 'new' | 'best-seller' | 'eco' {
+  if (status === 'shipped' || status === 'completed') return 'eco';
+  if (status === 'cancelled') return 'best-seller';
+  return 'new';
+}
+
+function OrderCard({ order }: { order: Order }) {
+  const status = normalizeOrderStatus(order.status);
+  const waLink = status === 'awaiting_payment' ? buildWhatsAppLink(order) : null;
+  const activeIdx = PROGRESS_STEPS.indexOf(status);
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <div className="flex items-center gap-6 mb-10">
-        <div className="w-20 h-20 bg-[var(--color-peach-soft)] rounded-full flex items-center justify-center text-3xl font-heading font-bold text-[var(--color-peach-deep)] border-4 border-white shadow-sm">
-          A
+    <div className="border-[1.5px] border-[var(--color-border-warm)] rounded-[20px] p-5 bg-[var(--color-cream)]">
+      <div className="flex flex-wrap justify-between items-center mb-4 gap-4 border-b-[1.5px] border-[var(--color-border-warm)] pb-4">
+        <div>
+          <p className="text-xs text-[var(--color-cocoa-70)]">Nomor Pesanan</p>
+          <p className="font-semibold font-mono text-[var(--color-cocoa)]">#{order.id}</p>
         </div>
         <div>
-          <h1 className="text-3xl font-heading font-bold text-[var(--color-cocoa)]">Ayu Lestari</h1>
-          <p className="text-[var(--color-cocoa-70)]">ayu.lestari@example.com</p>
+          <p className="text-xs text-[var(--color-cocoa-70)]">Tanggal</p>
+          <p className="font-semibold text-sm text-[var(--color-cocoa)]">
+            {new Date(order.createdAt).toLocaleDateString('id-ID', {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+            })}
+          </p>
         </div>
+        <div>
+          <p className="text-xs text-[var(--color-cocoa-70)]">Pemesan</p>
+          <p className="font-semibold text-sm text-[var(--color-cocoa)]">{order.customer.name}</p>
+        </div>
+        <div>
+          <p className="text-xs text-[var(--color-cocoa-70)]">Total</p>
+          <p className="font-semibold text-[var(--color-peach-deep)]">{formatPrice(order.total)}</p>
+        </div>
+        <Badge variant={getBadgeVariant(status)}>{ORDER_STATUS_LABEL[status]}</Badge>
       </div>
 
-      <div className="flex flex-col md:flex-row gap-8">
-        {/* Sidebar Navigation */}
-        <div className="w-full md:w-64 shrink-0 flex flex-col gap-2">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as TabId)}
-              className={`flex items-center gap-3 px-4 py-3 rounded-[16px] font-semibold transition-colors ${
-                activeTab === tab.id
-                  ? 'bg-[var(--color-peach-soft)] text-[var(--color-cocoa)]'
-                  : 'text-[var(--color-cocoa-70)] hover:bg-[var(--color-cream)] hover:text-[var(--color-cocoa)]'
-              }`}
-            >
-              <span className={activeTab === tab.id ? 'text-[var(--color-peach-deep)]' : ''}>
-                {tab.icon}
-              </span>
-              {tab.label}
-            </button>
-          ))}
-          
-          <button className="flex items-center gap-3 px-4 py-3 mt-4 rounded-[16px] font-semibold text-[var(--color-berry)] hover:bg-[var(--color-cream)] transition-colors">
-            <LogOut className="w-5 h-5" />
-            Sign Out
-          </button>
+      {/* Status Progress Bar */}
+      {status !== 'cancelled' && (
+        <div className="grid grid-cols-5 gap-1.5 mb-5">
+          {PROGRESS_STEPS.map((s, idx) => {
+            const done = activeIdx >= idx;
+            return (
+              <div key={s} className="flex flex-col gap-1">
+                <div
+                  className={`h-2 rounded-full transition-colors ${
+                    done ? 'bg-[var(--color-peach-deep)]' : 'bg-[var(--color-border-warm)]'
+                  }`}
+                />
+                <span
+                  className={`text-[11px] leading-tight ${
+                    done ? 'text-[var(--color-cocoa)] font-semibold' : 'text-[var(--color-cocoa-70)]'
+                  }`}
+                >
+                  {ORDER_STATUS_LABEL[s]}
+                </span>
+              </div>
+            );
+          })}
         </div>
+      )}
 
-        {/* Tab Content */}
-        <div className="flex-grow bg-[var(--color-paper)] p-6 md:p-8 rounded-[24px] border-[1.5px] border-[var(--color-border-warm)] shadow-sm min-h-[500px]">
-          {activeTab === 'orders' && (
-            <div className="animate-in fade-in">
-              <h2 className="font-heading font-bold text-2xl text-[var(--color-cocoa)] mb-6">My Orders</h2>
-              
-              <div className="flex flex-col gap-4">
-                {/* Mock Order Card */}
-                <div className="border-[1.5px] border-[var(--color-border-warm)] rounded-[16px] p-5 bg-[var(--color-cream)]">
-                  <div className="flex flex-wrap justify-between items-center mb-4 gap-4 border-b-[1.5px] border-[var(--color-border-warm)] pb-4">
-                    <div>
-                      <p className="text-sm text-[var(--color-cocoa-70)]">Order ID</p>
-                      <p className="font-semibold font-mono text-[var(--color-cocoa)]">#PP-847291</p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-[var(--color-cocoa-70)]">Date</p>
-                      <p className="font-semibold text-[var(--color-cocoa)]">Oct 6, 2026</p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-[var(--color-cocoa-70)]">Total</p>
-                      <p className="font-semibold text-[var(--color-peach-deep)]">Rp 60.000</p>
-                    </div>
-                    <div>
-                      <Badge variant="new">In Production</Badge>
-                    </div>
-                  </div>
-                  
-                  <div className="flex gap-4 items-center">
-                    <div className="w-16 h-16 bg-[var(--color-paper)] rounded-[12px] border-[1.5px] border-[var(--color-border-warm)] shrink-0 flex items-center justify-center p-1">
-                      <div className="w-full h-full bg-[var(--color-peach-soft)] rounded-[8px]" />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-[var(--color-cocoa)]">Custom Button Pin</p>
-                      <p className="text-sm text-[var(--color-cocoa-70)]">32mm • Round • Glossy • Qty: 10</p>
-                    </div>
-                    <div className="ml-auto">
-                      <Button variant="secondary" size="sm">Track Package</Button>
-                    </div>
-                  </div>
-                </div>
-              </div>
+      {order.resi && (
+        <div className="mb-4 px-4 py-3 rounded-[14px] bg-[var(--color-mint)]/50 border border-[var(--color-mint-deep)]/20 flex items-center gap-2 text-sm text-[var(--color-cocoa)]">
+          <Truck className="w-4 h-4 text-[var(--color-mint-deep)] shrink-0" />
+          <span>
+            No. Resi ({order.shippingName}): <strong className="font-mono">{order.resi}</strong>
+          </span>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-3">
+        {order.items.map((item, idx) => (
+          <div key={item.id ?? idx} className="flex gap-4 items-center">
+            <div className="w-16 h-16 bg-[var(--color-paper)] rounded-[12px] border-[1.5px] border-[var(--color-border-warm)] shrink-0 flex items-center justify-center p-1">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={item.designFileUrl ?? item.thumbnail} alt="" className="max-w-full max-h-full object-contain" />
             </div>
-          )}
-
-          {activeTab !== 'orders' && (
-            <div className="flex flex-col items-center justify-center h-full text-center animate-in fade-in py-20">
-              <div className="w-20 h-20 bg-[var(--color-cream)] rounded-full flex items-center justify-center mb-4">
-                {tabs.find(t => t.id === activeTab)?.icon}
-              </div>
-              <h2 className="font-heading font-bold text-2xl text-[var(--color-cocoa)] mb-2">
-                {tabs.find(t => t.id === activeTab)?.label}
-              </h2>
-              <p className="text-[var(--color-cocoa-70)] max-w-sm">
-                This section is currently empty. Start creating designs or updating your profile to see content here!
+            <div className="flex-1 min-w-0">
+              <p className="font-semibold text-[var(--color-cocoa)] truncate">{item.productName}</p>
+              <p className="text-sm text-[var(--color-cocoa-70)] capitalize">
+                {item.size} • {item.shape} • {item.finish} • Qty: {item.quantity}
               </p>
             </div>
+            <p className="text-sm font-semibold text-[var(--color-cocoa)] shrink-0">
+              {formatPrice(item.pricePerUnit * item.quantity)}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {waLink && (
+        <a href={waLink} target="_blank" rel="noopener noreferrer" className="inline-block mt-4">
+          <Button variant="secondary" size="sm" className="gap-2">
+            <MessageCircle className="w-4 h-4" /> Konfirmasi Pembayaran via WhatsApp
+          </Button>
+        </a>
+      )}
+    </div>
+  );
+}
+
+function OrderTrackingContent() {
+  const searchParams = useSearchParams();
+  const initialOrderId = searchParams.get('orderId') ?? '';
+
+  const ordersReady = useHydrated(useOrderStore);
+  const localOrders = useOrderStore((s) => s.orders);
+  const syncOrders = useOrderStore((s) => s.syncOrders);
+
+  const [lookupInput, setLookupInput] = useState(initialOrderId);
+  const [lookupResults, setLookupResults] = useState<Order[] | null>(null);
+  const [lookupError, setLookupError] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+
+  const syncLocalOrders = useCallback(async (ids: string[]) => {
+    if (ids.length === 0) return;
+    setSyncing(true);
+    try {
+      const res = await fetch(`/api/orders?ids=${encodeURIComponent(ids.join(','))}`, {
+        cache: 'no-store',
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as { orders?: Order[] };
+      if (data.orders) {
+        syncOrders(data.orders);
+      }
+    } finally {
+      setSyncing(false);
+    }
+  }, [syncOrders]);
+
+  const localOrderIdsKey = localOrders.map((o) => o.id).join(',');
+
+  useEffect(() => {
+    if (!ordersReady || !localOrderIdsKey) return;
+    let active = true;
+    fetch(`/api/orders?ids=${encodeURIComponent(localOrderIdsKey)}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { orders?: Order[] } | null) => {
+        if (active && data?.orders) {
+          syncOrders(data.orders);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [ordersReady, localOrderIdsKey, syncOrders]);
+
+  const handleLookup = useCallback(async (rawQuery: string) => {
+    const query = rawQuery.trim();
+    if (!query) {
+      setLookupResults(null);
+      setLookupError('');
+      return;
+    }
+
+    setSearching(true);
+    setLookupError('');
+    try {
+      const cleanedId = query.replace(/^#/, '').toUpperCase();
+      if (cleanedId.startsWith('PP-')) {
+        const res = await fetch(`/api/orders/${encodeURIComponent(cleanedId)}`, { cache: 'no-store' });
+        if (!res.ok) {
+          setLookupResults([]);
+          setLookupError(`Pesanan #${cleanedId} tidak ditemukan.`);
+          return;
+        }
+        const data = (await res.json()) as { order: Order };
+        setLookupResults([data.order]);
+      } else {
+        const res = await fetch(`/api/orders?phone=${encodeURIComponent(query)}`, { cache: 'no-store' });
+        if (!res.ok) {
+          setLookupResults([]);
+          setLookupError('Gagal mencari pesanan. Coba lagi ya.');
+          return;
+        }
+        const data = (await res.json()) as { orders: Order[] };
+        setLookupResults(data.orders);
+        if (data.orders.length === 0) {
+          setLookupError('Tidak ditemukan pesanan dengan nomor WhatsApp tersebut.');
+        }
+      }
+    } catch {
+      setLookupError('Gagal terhubung ke server.');
+    } finally {
+      setSearching(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!initialOrderId) return;
+    let active = true;
+    const cleanedId = initialOrderId.trim().replace(/^#/, '').toUpperCase();
+    fetch(`/api/orders/${encodeURIComponent(cleanedId)}`, { cache: 'no-store' })
+      .then(async (res) => {
+        if (!active) return;
+        if (!res.ok) {
+          setLookupResults([]);
+          setLookupError(`Pesanan #${cleanedId} tidak ditemukan.`);
+          return;
+        }
+        const data = (await res.json()) as { order: Order };
+        setLookupResults([data.order]);
+        setLookupError('');
+      })
+      .catch(() => {
+        if (active) setLookupError('Gagal terhubung ke server.');
+      });
+    return () => {
+      active = false;
+    };
+  }, [initialOrderId]);
+
+  return (
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      <Link
+        href="/"
+        className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--color-cocoa-70)] hover:text-[var(--color-peach-deep)] mb-6"
+      >
+        <ArrowLeft className="w-4 h-4" /> Kembali ke Beranda
+      </Link>
+
+      <div className="mb-8">
+        <h1 className="text-3xl md:text-4xl font-heading font-bold text-[var(--color-cocoa)] mb-2">
+          Lacak &amp; Riwayat Pesanan
+        </h1>
+        <p className="text-[var(--color-cocoa-70)]">
+          Tidak perlu login atau buat akun. Masukkan <strong>Nomor Pesanan</strong> (mis. <code className="font-mono">PP-123456</code>) atau <strong>Nomor WhatsApp</strong> untuk melihat status terbaru dari admin.
+        </p>
+      </div>
+
+      {/* Form Pelacakan */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleLookup(lookupInput);
+        }}
+        className="bg-[var(--color-paper)] p-5 rounded-[24px] border-[1.5px] border-[var(--color-border-warm)] mb-8 flex flex-col sm:flex-row gap-3"
+      >
+        <div className="relative flex-1">
+          <Search className="w-5 h-5 text-[var(--color-cocoa-70)] absolute left-4 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={lookupInput}
+            onChange={(e) => setLookupInput(e.target.value)}
+            placeholder="Masukkan Nomor Pesanan (PP-xxxxxx) atau Nomor WhatsApp..."
+            className="w-full pl-11 pr-4 py-3 rounded-full border-[1.5px] border-[var(--color-border-warm)] bg-[var(--color-cream)] text-[var(--color-cocoa)] focus:outline-none focus:border-[var(--color-peach-deep)]"
+          />
+        </div>
+        <Button type="submit" variant="primary" disabled={searching}>
+          {searching ? 'Mencari…' : 'Lacak Pesanan'}
+        </Button>
+      </form>
+
+      {/* Hasil Pencarian */}
+      {lookupResults !== null && (
+        <div className="bg-[var(--color-paper)] p-6 rounded-[24px] border-[1.5px] border-[var(--color-peach)] mb-8">
+          <div className="flex justify-between items-center mb-4">
+            <h2 className="font-heading font-bold text-xl text-[var(--color-cocoa)]">Hasil Pelacakan</h2>
+            <button
+              type="button"
+              onClick={() => {
+                setLookupResults(null);
+                setLookupError('');
+                setLookupInput('');
+              }}
+              className="text-sm font-semibold text-[var(--color-cocoa-70)] hover:text-[var(--color-cocoa)]"
+            >
+              Tutup
+            </button>
+          </div>
+          {lookupError && <p className="text-sm text-[var(--color-berry)]">{lookupError}</p>}
+          <div className="flex flex-col gap-4">
+            {lookupResults.map((order) => (
+              <OrderCard key={order.id} order={order} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Riwayat Pesanan dari Perangkat Ini */}
+      <div className="bg-[var(--color-paper)] p-6 md:p-8 rounded-[24px] border-[1.5px] border-[var(--color-border-warm)] shadow-sm">
+        <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
+          <div className="flex items-center gap-2">
+            <Package className="w-5 h-5 text-[var(--color-peach-deep)]" />
+            <h2 className="font-heading font-bold text-2xl text-[var(--color-cocoa)]">
+              Pesanan di Perangkat Ini
+            </h2>
+          </div>
+          {localOrders.length > 0 && (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="gap-2"
+              disabled={syncing}
+              onClick={() => syncLocalOrders(localOrders.map((o) => o.id))}
+            >
+              <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
+              Perbarui Status
+            </Button>
           )}
+        </div>
+
+        {ordersReady && localOrders.length === 0 && (
+          <div className="flex flex-col items-center text-center py-12">
+            <p className="text-[var(--color-cocoa-70)] mb-6">
+              Belum ada pesanan yang dibuat dari browser ini.
+            </p>
+            <Link href="/shop">
+              <Button variant="primary">Mulai Mendesain</Button>
+            </Link>
+          </div>
+        )}
+
+        <div className="flex flex-col gap-4">
+          {localOrders.map((order) => (
+            <OrderCard key={order.id} order={order} />
+          ))}
         </div>
       </div>
     </div>
+  );
+}
+
+export default function AccountPage() {
+  return (
+    <Suspense fallback={<div className="min-h-[60vh]" />}>
+      <OrderTrackingContent />
+    </Suspense>
   );
 }

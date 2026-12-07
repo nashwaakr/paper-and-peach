@@ -4,15 +4,20 @@ import React from 'react';
 import Link from 'next/link';
 import { Trash2, Minus, Plus, ShoppingBag } from 'lucide-react';
 import { useCartStore } from '@/store/useCartStore';
+import { useHydrated } from '@/lib/useHydrated';
 import { Button } from '@/components/ui/Button';
 
 export default function CartPage() {
+  const ready = useHydrated(useCartStore);
   const { items, removeItem, updateQuantity, getSubtotal } = useCartStore();
   
   const subtotal = getSubtotal();
   const formatPrice = (price: number) => new Intl.NumberFormat('id-ID', { 
     style: 'currency', currency: 'IDR', minimumFractionDigits: 0, maximumFractionDigits: 0 
   }).format(price);
+
+  // Tunggu isi keranjang dimuat dari penyimpanan, supaya tidak sempat tampil "kosong".
+  if (!ready) return <div className="min-h-[60vh]" />;
 
   if (items.length === 0) {
     return (
@@ -24,7 +29,7 @@ export default function CartPage() {
           Keranjangmu masih kosong 🍑
         </h1>
         <p className="text-[var(--color-cocoa-70)] mb-8">
-          It looks like you haven't added any designs to your cart yet.
+          It looks like you haven&apos;t added any designs to your cart yet.
         </p>
         <Link href="/shop">
           <Button variant="primary">Start Designing</Button>
@@ -93,6 +98,9 @@ export default function CartPage() {
               </div>
             </div>
           ))}
+          <Link href="/shop" className="self-start text-sm font-semibold text-[var(--color-peach-deep)] hover:underline">
+            + Design another sticker or pin
+          </Link>
         </div>
         
         <div className="lg:col-span-1">

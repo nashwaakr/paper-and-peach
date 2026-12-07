@@ -28,7 +28,16 @@ export interface ActiveText {
   fill: string;
 }
 
+export interface UploadedImage {
+  id: string;
+  name: string;
+  src: string; // data URL
+}
+
 interface StudioState {
+  productId: string | null; // produk yang dipilih dari halaman shop
+  uploads: UploadedImage[]; // galeri foto yang sudah diupload di sesi ini
+  pendingImages: string[]; // gambar yang menunggu canvas siap (mis. dari photobooth)
   setupComplete: boolean;
   canvasConfig: CanvasConfig;
   selectedTool: ToolType;
@@ -40,6 +49,11 @@ interface StudioState {
   brushColor: string; // warna coretan
   brushSize: number;
   bgColor: string; // warna latar stiker
+
+  setProductId: (id: string | null) => void;
+  addUpload: (u: UploadedImage) => void;
+  removeUpload: (id: string) => void;
+  takePendingImages: () => string[];
 
   setSetupComplete: (v: boolean) => void;
   setCanvasConfig: (c: CanvasConfig) => void;
@@ -56,6 +70,9 @@ interface StudioState {
 }
 
 export const useStudioStore = create<StudioState>((set, get) => ({
+  productId: null,
+  uploads: [],
+  pendingImages: [],
   setupComplete: false,
   canvasConfig: { shape: 'round', size: 500, bleed: 20, sizeLabel: '32mm' },
   selectedTool: 'select',
@@ -67,6 +84,15 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   brushColor: '#FF8A65',
   brushSize: 8,
   bgColor: '#FFFFFF',
+
+  setProductId: (id) => set({ productId: id }),
+  addUpload: (u) => set((st) => ({ uploads: [u, ...st.uploads].slice(0, 12) })),
+  removeUpload: (id) => set((st) => ({ uploads: st.uploads.filter((u) => u.id !== id) })),
+  takePendingImages: () => {
+    const queued = get().pendingImages;
+    if (queued.length) set({ pendingImages: [] });
+    return queued;
+  },
 
   setSetupComplete: (v) => set({ setupComplete: v }),
   setCanvasConfig: (c) => set({ canvasConfig: c }),
@@ -84,8 +110,14 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       typeof layer === 'string'
         ? layer
         : layer.src ?? layer.url ?? layer.dataUrl ?? layer.image;
+    if (!src) return;
     const canvas = get().canvas;
-    if (!canvas || !src) return;
+    if (!canvas) {
+      // Canvas belum dibuat (mis. datang dari halaman photobooth). Simpan dulu,
+      // StudioCanvas akan memasukkannya begitu canvas siap.
+      set((st) => ({ pendingImages: [...st.pendingImages, src] }));
+      return;
+    }
     await addImageFromUrl(canvas, src);
   },
 }));

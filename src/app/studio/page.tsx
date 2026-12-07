@@ -1,12 +1,33 @@
 'use client';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, Save, ShoppingCart } from 'lucide-react';
 import { useStudioStore } from '@/store/useStudioStore';
+import { useCartStore } from '@/store/useCartStore';
+import { useHydrated } from '@/lib/useHydrated';
 import { Studio } from '@/components/studio/Studio';
+import { OrderModal, type OrderSnapshot } from '@/components/studio/OrderModal';
+import { countDesignObjects, exportDataUrl } from '@/lib/studioActions';
 import { Button } from '@/components/ui/Button';
 
-export default function StudioPage() {
+/** Membaca ?product=... dari halaman shop dan menyimpannya di store studio. */
+function ProductParamSync() {
+  const params = useSearchParams();
+  const setProductId = useStudioStore((s) => s.setProductId);
+  const product = params.get('product');
+  useEffect(() => {
+    if (product) setProductId(product);
+  }, [product, setProductId]);
+  return null;
+}
+
+function StudioPage() {
   const setupComplete = useStudioStore((s) => s.setupComplete);
+  const canvas = useStudioStore((s) => s.canvas);
+  const [orderSnapshot, setOrderSnapshot] = useState<OrderSnapshot | null>(null);
+  const hydrated = useHydrated(useCartStore);
+  const cartCount = useCartStore((s) => s.getItemCount());
 
   return (
     <div className="flex flex-col">
@@ -32,9 +53,28 @@ export default function StudioPage() {
               <Save className="w-4 h-4" />
               Save
             </Button>
-            <Button variant="primary" size="sm" className="gap-2">
-              <ShoppingCart className="w-4 h-4" />
-              Add to Cart
+            <Link
+              href="/cart"
+              aria-label="Open cart"
+              className="relative p-2 text-[var(--color-cocoa-70)] hover:text-[var(--color-cocoa)] hover:bg-[var(--color-cream)] rounded-full transition-colors"
+            >
+              <ShoppingCart className="w-5 h-5" />
+              {hydrated && cartCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1 rounded-full bg-[var(--color-peach-deep)] text-white text-[11px] font-bold flex items-center justify-center">
+                  {cartCount}
+                </span>
+              )}
+            </Link>
+            <Button variant="primary" size="sm" className="gap-2" disabled={!canvas}
+              onClick={() => {
+                if (!canvas) return;
+                setOrderSnapshot({
+                  isEmpty: countDesignObjects(canvas) === 0,
+                  preview: exportDataUrl(canvas, 1),
+                });
+              }}
+            >
+              Order this design
             </Button>
           </div>
         </header>
@@ -43,6 +83,17 @@ export default function StudioPage() {
       <div className="p-4">
         <Studio />
       </div>
+
+      <OrderModal snapshot={orderSnapshot} onClose={() => setOrderSnapshot(null)} />
     </div>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense fallback={null}>
+      <ProductParamSync />
+      <StudioPage />
+    </Suspense>
   );
 }

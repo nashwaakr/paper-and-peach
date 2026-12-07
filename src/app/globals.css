@@ -3,89 +3,259 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  /* Colors */
-  --color-peach: #FFB38A;
-  --color-cocoa: #4A2C2A;
-  --color-cream: #FFF6EC;
-  --color-paper: #FFFCF7;
-  --color-peach-deep: #F28C5B;
-  --color-peach-soft: #FFD9C2;
-  --color-mint: #BFE8D4;
-  --color-mint-deep: #3F9C7C;
-  --color-butter: #FFE8A3;
-  --color-blush: #FFC8D6;
-  --color-berry: #D6455D;
-  --color-cocoa-70: #7A5A56;
-  --color-border-warm: #EAD9C8;
+  /* Swiss Editorial Global Tokens */
+  --paper: #F4F1EA;
+  --surface: #FBFAF6;
+  --ink: #141414;
+  --mute: #5C5953;
+  --line: rgba(20, 20, 20, 0.1);
+  --highlight: #FFE066;
+
+  /* Mapped Legacy Tokens (keeps unmigrated subpages high-contrast & consistent) */
+  --color-cream: #F4F1EA;
+  --color-paper: #FBFAF6;
+  --color-cocoa: #141414;
+  --color-cocoa-70: #5C5953;
+  --color-border-warm: rgba(20, 20, 20, 0.12);
+  --color-peach: #FFE066;
+  --color-peach-deep: #141414;
+  --color-peach-soft: #E9E4D9;
+  --color-mint: #DCEEE5;
+  --color-mint-deep: #1B4B36;
+  --color-butter: #FFE066;
+  --color-blush: #F3DCDC;
+  --color-berry: #B91C1C;
 
   /* Semantic Colors */
-  --color-background: var(--color-cream);
-  --color-foreground: var(--color-cocoa);
-  --color-primary: var(--color-peach);
-  --color-primary-foreground: var(--color-cocoa);
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-primary: var(--ink);
+  --color-primary-foreground: #FFFFFF;
 
-  /* Fonts */
-  --font-heading: var(--font-fredoka), system-ui, sans-serif;
-  --font-body: var(--font-nunito), system-ui, sans-serif;
-  --font-accent: var(--font-caveat), cursive;
+  /* Typography */
+  --font-heading: var(--font-inter-tight), "Inter Tight", system-ui, sans-serif;
+  --font-body: var(--font-inter), "Inter", system-ui, sans-serif;
+  --font-accent: var(--font-inter-tight), "Inter Tight", system-ui, sans-serif;
 
-  /* Shape and Style */
-  --radius-sm: 16px;
-  --radius-md: 24px;
-  --radius-lg: 28px;
+  /* Radii & Selective Elevation */
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 24px;
   --radius-pill: 999px;
-  --shadow-sticker: 0 6px 16px rgba(74, 44, 42, 0.15);
+  --shadow-sticker: 0 10px 24px -8px rgba(20, 20, 20, 0.18);
+  --shadow-card: 0 1px 2px rgba(20, 20, 20, 0.04);
+  --shadow-card-hover: 0 14px 32px -14px rgba(20, 20, 20, 0.16);
+  --shadow-float: 0 18px 36px -12px rgba(20, 20, 20, 0.22);
 }
 
-/* Base styles */
 @layer base {
   :root {
-    --background: var(--color-cream);
-    --foreground: var(--color-cocoa);
+    --paper: #F4F1EA;
+    --surface: #FBFAF6;
+    --ink: #141414;
+    --mute: #5C5953;
+    --line: rgba(20, 20, 20, 0.1);
+    --highlight: #FFE066;
+    --background: var(--paper);
+    --foreground: var(--ink);
   }
-  
-  .dark {
-    --background: var(--color-cocoa);
-    --foreground: var(--color-cream);
-  }
-}
 
-body {
-  background-color: var(--color-cream);
-  color: var(--color-cocoa);
-  font-family: var(--font-body);
-  /* Subtle paper texture overlay */
-  background-image: url('/paper-texture.png'); /* We will add this asset later */
-  background-blend-mode: multiply;
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-body);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+  }
+
+  /* Global tactile paper grain overlay (feTurbulence warm brown tint, multiply blend) */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    pointer-events: none;
+    opacity: 0.35;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.42  0 0 0 0 0.36  0 0 0 0 0.29  0 0 0 0.14 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.04em;
+    line-height: 1.04;
+  }
+
+  /* Base pointer affordance for all enabled controls (R-39) */
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  input[type="range"]:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  /* High-contrast keyboard focus ring (R-32) */
+  :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--highlight);
+    color: var(--ink);
+  }
 }
 
 @layer utilities {
   .text-balance {
     text-wrap: balance;
   }
+
+  .editorial-glass {
+    background-color: rgba(251, 250, 246, 0.86);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .surface-card {
+    background-color: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    transition:
+      transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 200ms ease,
+      background-color 200ms ease;
+  }
+
+  .surface-card-interactive:hover {
+    transform: translateY(-3px);
+    border-color: rgba(20, 20, 20, 0.35);
+  }
+
   .sticker-outline {
-    filter: drop-shadow(0 6px 16px rgba(74, 44, 42, 0.15));
-    border: 4px solid white;
+    filter: drop-shadow(0 10px 24px rgba(20, 20, 20, 0.16));
+    border: 4px solid #FFFFFF;
   }
-  
-  /* Custom Animations */
-  @keyframes float {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-15px); }
+
+  /* Holographic diffraction foil surface for holo pins & holo stickers */
+  .holo-foil-overlay {
+    background-image: linear-gradient(
+      125deg,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(255, 110, 199, 0.34) 18%,
+      rgba(255, 224, 102, 0.42) 34%,
+      rgba(120, 245, 210, 0.4) 50%,
+      rgba(116, 178, 255, 0.38) 66%,
+      rgba(201, 181, 232, 0.36) 82%,
+      rgba(255, 255, 255, 0) 100%
+    );
+    background-size: 240% 240%;
+    mix-blend-mode: screen;
   }
-  .animate-float {
-    animation: float 6s ease-in-out infinite;
+
+  .holo-foil-light {
+    background-image: linear-gradient(
+      120deg,
+      #F7F3B5 0%,
+      #D6F5E3 22%,
+      #CFE4FF 44%,
+      #EBD2FF 66%,
+      #FFD6E0 84%,
+      #FFF1A8 100%
+    );
+    background-size: 260% 260%;
   }
-  
+
+  /* Glossy curved specular highlight for glossy pins & photo prints */
+  .glossy-dome-sheen {
+    background: radial-gradient(
+      ellipse 78% 42% at 36% 18%,
+      rgba(255, 255, 255, 0.58) 0%,
+      rgba(255, 255, 255, 0.18) 46%,
+      rgba(255, 255, 255, 0) 72%
+    );
+  }
+
+  /* Soft diffused satin finish for matte pins & matte vinyl stickers */
+  .matte-satin-sheen {
+    background: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.16) 0%,
+      rgba(255, 255, 255, 0) 48%,
+      rgba(20, 20, 20, 0.08) 100%
+    );
+  }
+
   @keyframes fadeUp {
-    from { opacity: 0; transform: translateY(20px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
+
+  @keyframes maskSlideUp {
+    from {
+      opacity: 0;
+      transform: translateY(108%);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
   .animate-fade-up {
-    animation: fadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: fadeUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     opacity: 0;
   }
-  .delay-100 { animation-delay: 100ms; }
+
+  .animate-mask-up {
+    display: inline-block;
+    animation: maskSlideUp 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .delay-75 { animation-delay: 75ms; }
+  .delay-150 { animation-delay: 150ms; }
   .delay-200 { animation-delay: 200ms; }
+  .delay-250 { animation-delay: 250ms; }
   .delay-300 { animation-delay: 300ms; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-fade-up,
+  .animate-mask-up {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .surface-card,
+  .surface-card-interactive {
+    transition: none !important;
+  }
 }

@@ -5,7 +5,7 @@ export function useCamera() {
   const [error, setError] = useState<string | null>(null);
   const [isFacingUser, setIsFacingUser] = useState(true);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null); // selalu berisi stream terbaru
+  const streamRef = useRef<MediaStream | null>(null);
   const mountedRef = useRef(true);
 
   const releaseStream = () => {
@@ -15,11 +15,12 @@ export function useCamera() {
 
   const startCamera = useCallback(async () => {
     if (!navigator.mediaDevices?.getUserMedia) {
-      setError('Your browser does not support camera access. Please try the latest Chrome or Safari.');
+      setError(
+        'Browser ini belum mendukung akses kamera. Gunakan versi terbaru Chrome, Edge, atau Safari.'
+      );
       return;
     }
 
-    // Hentikan stream lama lewat ref (bukan state yang bisa basi)
     releaseStream();
 
     try {
@@ -32,7 +33,6 @@ export function useCamera() {
         audio: false,
       });
 
-      // Komponen sudah di-unmount saat menunggu izin kamera
       if (!mountedRef.current) {
         mediaStream.getTracks().forEach((t) => t.stop());
         return;
@@ -41,14 +41,17 @@ export function useCamera() {
       streamRef.current = mediaStream;
       setStream(mediaStream);
       setError(null);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Camera error:', err);
-      if (err.name === 'NotAllowedError') {
-        setError('Camera permission denied. Please allow camera access in your browser settings.');
-      } else if (err.name === 'NotFoundError') {
-        setError('No camera found on this device.');
+      const errName = err instanceof Error ? err.name : '';
+      if (errName === 'NotAllowedError') {
+        setError(
+          'Izin kamera ditolak. Aktifkan izin kamera pada pengaturan browser Anda lalu muat ulang.'
+        );
+      } else if (errName === 'NotFoundError') {
+        setError('Kamera tidak ditemukan pada perangkat ini. Anda tetap bisa mengunggah foto dari galeri.');
       } else {
-        setError('An error occurred while accessing the camera.');
+        setError('Kamera tidak dapat diakses saat ini. Coba lagi atau unggah foto dari galeri.');
       }
     }
   }, [isFacingUser]);
@@ -62,7 +65,6 @@ export function useCamera() {
     setIsFacingUser((prev) => !prev);
   }, []);
 
-  // Hubungkan stream ke <video> setelah elemennya benar-benar dirender
   useEffect(() => {
     const video = videoRef.current;
     if (video && stream) {
@@ -71,7 +73,6 @@ export function useCamera() {
     }
   }, [stream]);
 
-  // Cleanup hanya saat unmount
   useEffect(() => {
     mountedRef.current = true;
     return () => {

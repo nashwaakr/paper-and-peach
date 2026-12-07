@@ -5,6 +5,7 @@ import { useStudioStore } from '@/store/useStudioStore';
 import {
   HEART_PATH,
   addBackground,
+  addImageFromUrl,
   createClipPath,
   deleteSelected,
   setDrawingMode,
@@ -52,6 +53,16 @@ export function StudioCanvas() {
 
       c.requestRenderAll();
       setCanvas(c);
+
+      // Masukkan gambar yang dikirim sebelum canvas siap (mis. dari photobooth).
+      for (const src of useStudioStore.getState().takePendingImages()) {
+        if (disposed) return;
+        try {
+          await addImageFromUrl(c, src);
+        } catch {
+          /* gambar rusak: lewati saja */
+        }
+      }
     })();
 
     return () => {

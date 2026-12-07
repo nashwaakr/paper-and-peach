@@ -8,10 +8,10 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ label, error, className = '', ...props }, ref) => {
     const id = useId();
-    
+
     return (
-      <div className="flex flex-col gap-1 w-full">
-        <label htmlFor={id} className="text-sm font-semibold text-[var(--color-cocoa)]">
+      <div className="flex flex-col gap-1.5 w-full">
+        <label htmlFor={id} className="text-xs font-medium tracking-[-0.01em] text-[var(--ink)]">
           {label}
         </label>
         <input
@@ -19,19 +19,19 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           ref={ref}
           className={`
             w-full px-4 py-3 min-h-[44px]
-            bg-[var(--color-paper)] text-[var(--color-cocoa)]
-            border-[1.5px] border-[var(--color-border-warm)]
-            rounded-[16px]
-            focus:outline-none focus:border-[var(--color-peach-deep)] focus:ring-1 focus:ring-[var(--color-peach-deep)]
-            disabled:opacity-50 disabled:cursor-not-allowed
-            transition-colors
-            ${error ? 'border-[var(--color-berry)] focus:border-[var(--color-berry)] focus:ring-[var(--color-berry)]' : ''}
+            bg-[var(--surface)] text-[var(--ink)] placeholder:text-[var(--mute)]
+            border border-[var(--line)]
+            rounded-[12px]
+            focus:outline-none focus:border-[var(--ink)]
+            disabled:opacity-45 disabled:cursor-not-allowed
+            transition-colors duration-150
+            ${error ? 'border-[#B91C1C] focus:border-[#B91C1C]' : ''}
             ${className}
           `}
           {...props}
         />
         {error && (
-          <span className="text-xs text-[var(--color-berry)] mt-1">{error}</span>
+          <span className="text-xs font-medium text-[#B91C1C]">{error}</span>
         )}
       </div>
     );
