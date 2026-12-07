@@ -1,11 +1,23 @@
 import type { FrameSlot, PhotoboothFrameLayoutType } from '@/types/photoboothFrame';
 
-export interface DetectionResult {
+export interface PixelBufferLike {
+  data: Uint8ClampedArray;
+  width: number;
+  height: number;
+}
+
+export interface FrameStructureResult {
   slots: FrameSlot[];
+  detectedLayout: PhotoboothFrameLayoutType | null;
+  isTwinStrip: boolean;
+  hasTransparency: boolean;
+  transparentPixelCount: number;
+  transparentPercent: number;
   canvasWidth: number;
   canvasHeight: number;
-  autoDetectedTwin: boolean;
 }
+
+export type DetectionResult = FrameStructureResult;
 
 /**
  * Menerapkan atau melepas penomoran duplikasi kolom kiri -> kanan untuk mode Twin Strip.
@@ -23,13 +35,12 @@ export function applyTwinStripPairing(slots: FrameSlot[], isTwinStrip: boolean):
 
   if (!isTwinStrip || clean.length < 2) {
     // Urutkan dalam urutan baca alami (baris demi baris, kiri ke kanan)
-    const sorted = [...clean].sort((a, b) => {
+    return [...clean].sort((a, b) => {
       const cyA = a.y + a.height / 2;
       const cyB = b.y + b.height / 2;
       if (Math.abs(cyA - cyB) > 0.08) return cyA - cyB;
       return a.x - b.x;
     });
-    return sorted;
   }
 
   // Bagi ke kolom kiri dan kanan berdasarkan titik tengah X
@@ -66,52 +77,148 @@ export function applyTwinStripPairing(slots: FrameSlot[], isTwinStrip: boolean):
   return [...leftCol, ...pairedRight];
 }
 
+function countDistinctRows(boxes: FrameSlot[], rowTolerance = 0.11): number {
+  if (boxes.length === 0) return 0;
+  const centersY = boxes
+    .map((b) => b.y + b.height / 2)
+    .sort((a, b) => a - b);
+
+  let rows = 1;
+  let rowAnchor = centersY[0];
+  for (let i = 1; i < centersY.length; i++) {
+    if (centersY[i] - rowAnchor > rowTolerance) {
+      rows += 1;
+      rowAnchor = centersY[i];
+    }
+  }
+  return rows;
+}
+
 /**
- * Memindai piksel transparan (alpha < 20) pada gambar PNG frame menggunakan
- * Connected-Component BFS untuk menemukan bounding box tiap lubang foto secara otomatis.
+ * Mengklasifikasikan tipe layout dan status Twin Strip secara otomatis berdasarkan
+ * jumlah dan susunan geometri lubang transparan yang terdeteksi.
  */
-export function detectTransparentSlotsFromImage(
-  img: HTMLImageElement,
-  options?: { isTwinStrip?: boolean; alphaThreshold?: number }
-): DetectionResult {
-  const naturalW = img.naturalWidth || img.width || 600;
-  const naturalH = img.naturalHeight || img.height || 1800;
-  const alphaThreshold = options?.alphaThreshold ?? 20;
+function classifyFrameGeometry(rawBoxes: FrameSlot[]): {
+  layoutType: PhotoboothFrameLayoutType | null;
+  isTwinStrip: boolean;
+} {
+  const n = rawBoxes.length;
+  if (n === 0) return { layoutType: null, isTwinStrip: false };
+  if (n === 1) return { layoutType: 'single_1', isTwinStrip: false };
 
-  // Skalakan sementara untuk pemindaian cepat (<20ms) sambil menjaga presisi ~0.3%
-  const maxDim = 360;
-  const scale = Math.min(1, maxDim / Math.max(naturalW, naturalH));
-  const scanW = Math.max(32, Math.round(naturalW * scale));
-  const scanH = Math.max(32, Math.round(naturalH * scale));
+  const leftCol = rawBoxes.filter((b) => b.x + b.width / 2 < 0.5);
+  const rightCol = rawBoxes.filter((b) => b.x + b.width / 2 >= 0.5);
 
-  const canvas = document.createElement('canvas');
-  canvas.width = scanW;
-  canvas.height = scanH;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const avgLeftX =
+    leftCol.length > 0
+      ? leftCol.reduce((sum, b) => sum + (b.x + b.width / 2), 0) / leftCol.length
+      : 0;
+  const avgRightX =
+    rightCol.length > 0
+      ? rightCol.reduce((sum, b) => sum + (b.x + b.width / 2), 0) / rightCol.length
+      : 0;
 
-  if (!ctx) {
-    return { slots: [], canvasWidth: naturalW, canvasHeight: naturalH, autoDetectedTwin: false };
+  const hasTwoSymmetricCols =
+    leftCol.length > 0 &&
+    rightCol.length > 0 &&
+    leftCol.length === rightCol.length &&
+    avgLeftX < 0.45 &&
+    avgRightX > 0.55;
+
+  const rowCount = countDistinctRows(rawBoxes);
+
+  // 6 atau 8 lubang dalam 2 kolom simetris kiri & kanan -> Twin Strip
+  if ((n === 6 || n === 8) && hasTwoSymmetricCols) {
+    return { layoutType: 'twin_strip', isTwinStrip: true };
   }
 
-  ctx.clearRect(0, 0, scanW, scanH);
-  ctx.drawImage(img, 0, 0, scanW, scanH);
-  const { data } = ctx.getImageData(0, 0, scanW, scanH);
+  // 4 lubang dalam 2 kolom x 2 baris -> Grid 2x2
+  if (n === 4 && hasTwoSymmetricCols && rowCount === 2) {
+    return { layoutType: 'grid_2x2', isTwinStrip: false };
+  }
+
+  // 4 lubang dalam 1 kolom vertikal -> Strip 4 Pose
+  if (n === 4 && !hasTwoSymmetricCols) {
+    return { layoutType: 'strip_4', isTwinStrip: false };
+  }
+
+  // 3 lubang dalam 1 kolom vertikal -> Strip 3 Pose
+  if (n === 3 && !hasTwoSymmetricCols) {
+    return { layoutType: 'strip_3', isTwinStrip: false };
+  }
+
+  // Kasus tambahan yang wajar: genap >= 6 dua kolom simetris -> Twin Strip
+  if (n >= 6 && n % 2 === 0 && hasTwoSymmetricCols) {
+    return { layoutType: 'twin_strip', isTwinStrip: true };
+  }
+
+  // Fallback geometri terdekat
+  if (hasTwoSymmetricCols) {
+    return { layoutType: 'grid_2x2', isTwinStrip: false };
+  }
+  return {
+    layoutType: n >= 4 ? 'strip_4' : 'strip_3',
+    isTwinStrip: false,
+  };
+}
+
+/**
+ * Menganalisis ImageData dari PNG frame menggunakan Connected-Component Labeling (alpha < 40),
+ * menyaring noise < 2% luas kanvas, mendeteksi status transparansi, serta otomatis
+ * mengklasifikasikan tipe layout & mode Twin Strip.
+ */
+export function detectFrameStructure(
+  imageData: PixelBufferLike,
+  options?: {
+    isTwinStrip?: boolean;
+    alphaThreshold?: number;
+    naturalWidth?: number;
+    naturalHeight?: number;
+  }
+): FrameStructureResult {
+  const { data, width: scanW, height: scanH } = imageData;
+  const naturalW = options?.naturalWidth ?? scanW;
+  const naturalH = options?.naturalHeight ?? scanH;
+  const alphaThreshold = options?.alphaThreshold ?? 40;
 
   const totalPixels = scanW * scanH;
+  let transparentPixelCount = 0;
+
+  for (let i = 0; i < totalPixels; i++) {
+    if (data[i * 4 + 3] < alphaThreshold) {
+      transparentPixelCount += 1;
+    }
+  }
+
+  const transparentPercent =
+    totalPixels > 0 ? Number(((transparentPixelCount / totalPixels) * 100).toFixed(1)) : 0;
+
+  if (transparentPixelCount === 0) {
+    return {
+      slots: [],
+      detectedLayout: null,
+      isTwinStrip: false,
+      hasTransparency: false,
+      transparentPixelCount: 0,
+      transparentPercent: 0,
+      canvasWidth: naturalW,
+      canvasHeight: naturalH,
+    };
+  }
+
   const visited = new Uint8Array(totalPixels);
   const queue = new Int32Array(totalPixels);
-
   const rawBoxes: FrameSlot[] = [];
-  const minArea = totalPixels * 0.035; // Abaikan lubang kecil dekoratif di bawah ~3.5% luas kanvas
-  const minW = scanW * 0.14;
-  const minH = scanH * 0.08;
+
+  // Saring noise kecil di bawah 2% luas kanvas
+  const minArea = totalPixels * 0.02;
+  const minW = scanW * 0.12;
+  const minH = scanH * 0.07;
 
   for (let startIdx = 0; startIdx < totalPixels; startIdx++) {
     if (visited[startIdx]) continue;
-    const alpha = data[startIdx * 4 + 3];
-    if (alpha >= alphaThreshold) continue;
+    if (data[startIdx * 4 + 3] >= alphaThreshold) continue;
 
-    // BFS 4-arah untuk mengelompokkan satu area lubang transparan
     let head = 0;
     let tail = 0;
     queue[tail++] = startIdx;
@@ -127,14 +234,13 @@ export function detectTransparentSlotsFromImage(
       const idx = queue[head++];
       const x = idx % scanW;
       const y = (idx - x) / scanW;
-      count++;
+      count += 1;
 
       if (x < minX) minX = x;
       if (x > maxX) maxX = x;
       if (y < minY) minY = y;
       if (y > maxY) maxY = y;
 
-      // 4 tetangga
       if (x > 0) {
         const n = idx - 1;
         if (!visited[n] && data[n * 4 + 3] < alphaThreshold) {
@@ -167,14 +273,13 @@ export function detectTransparentSlotsFromImage(
 
     const boxW = maxX - minX + 1;
     const boxH = maxY - minY + 1;
-
-    // Tolak area terlalu kecil atau seluruh latar belakang kosong
     const isFullCanvas = boxW >= scanW * 0.96 && boxH >= scanH * 0.96;
+
     if (isFullCanvas || count < minArea || boxW < minW || boxH < minH) {
       continue;
     }
 
-    // Tambah bleed tipis 1.2% agar foto masuk rapi di balik garis ilustrasi frame tanpa celah putih
+    // Tambah bleed tipis agar foto masuk rapi di balik tepi melengkung & ornamen ilustrasi
     const bleedX = 0.012;
     const bleedY = 0.008;
     const nx = Math.max(0, minX / scanW - bleedX);
@@ -190,26 +295,68 @@ export function detectTransparentSlotsFromImage(
     });
   }
 
-  // Deteksi otomatis apakah frame membentuk 2 kolom kembar (6 atau 8 kotak sejajar kiri-kanan)
-  const leftCount = rawBoxes.filter((b) => b.x + b.width / 2 < 0.5).length;
-  const rightCount = rawBoxes.filter((b) => b.x + b.width / 2 >= 0.5).length;
-  const autoDetectedTwin =
-    rawBoxes.length >= 6 &&
-    rawBoxes.length % 2 === 0 &&
-    leftCount === rightCount;
-
-  const shouldTwin = options?.isTwinStrip ?? autoDetectedTwin;
+  const classification = classifyFrameGeometry(rawBoxes);
+  const shouldTwin = options?.isTwinStrip ?? classification.isTwinStrip;
   const slots = applyTwinStripPairing(rawBoxes, shouldTwin);
 
   return {
     slots,
+    detectedLayout: classification.layoutType,
+    isTwinStrip: shouldTwin,
+    hasTransparency: true,
+    transparentPixelCount,
+    transparentPercent,
     canvasWidth: naturalW,
     canvasHeight: naturalH,
-    autoDetectedTwin,
   };
 }
 
-/** Slot cadangan standar sesuai layout bila PNG belum memiliki lubang transparan. */
+/**
+ * Helper berbasis elemen HTMLImageElement untuk mengekstrak ImageData terukur
+ * lalu menjalankan `detectFrameStructure`.
+ */
+export function detectTransparentSlotsFromImage(
+  img: HTMLImageElement,
+  options?: { isTwinStrip?: boolean; alphaThreshold?: number }
+): FrameStructureResult {
+  const naturalW = img.naturalWidth || img.width || 600;
+  const naturalH = img.naturalHeight || img.height || 1800;
+
+  const maxDim = 360;
+  const scale = Math.min(1, maxDim / Math.max(naturalW, naturalH));
+  const scanW = Math.max(32, Math.round(naturalW * scale));
+  const scanH = Math.max(32, Math.round(naturalH * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = scanW;
+  canvas.height = scanH;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+  if (!ctx) {
+    return {
+      slots: [],
+      detectedLayout: null,
+      isTwinStrip: false,
+      hasTransparency: false,
+      transparentPixelCount: 0,
+      transparentPercent: 0,
+      canvasWidth: naturalW,
+      canvasHeight: naturalH,
+    };
+  }
+
+  ctx.clearRect(0, 0, scanW, scanH);
+  ctx.drawImage(img, 0, 0, scanW, scanH);
+  const imageData = ctx.getImageData(0, 0, scanW, scanH);
+
+  return detectFrameStructure(imageData, {
+    ...options,
+    naturalWidth: naturalW,
+    naturalHeight: naturalH,
+  });
+}
+
+/** Slot cadangan standar sesuai layout bila admin ingin mengatur slot secara manual. */
 export function buildDefaultSlotsForLayout(
   layoutType: PhotoboothFrameLayoutType,
   isTwinStrip = false
@@ -233,7 +380,7 @@ export function buildDefaultSlotsForLayout(
     ];
   }
   if (layoutType === 'twin_strip' || isTwinStrip) {
-    const base: FrameSlot[] = [
+    return [
       { x: 0.05, y: 0.04, width: 0.41, height: 0.24 },
       { x: 0.05, y: 0.31, width: 0.41, height: 0.24 },
       { x: 0.05, y: 0.58, width: 0.41, height: 0.24 },
@@ -241,7 +388,6 @@ export function buildDefaultSlotsForLayout(
       { x: 0.54, y: 0.31, width: 0.41, height: 0.24, duplicateOf: 1 },
       { x: 0.54, y: 0.58, width: 0.41, height: 0.24, duplicateOf: 2 },
     ];
-    return base;
   }
   // grid_2x2
   return [
