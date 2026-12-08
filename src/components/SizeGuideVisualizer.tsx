@@ -9,7 +9,6 @@ import {
   Layers,
   Move,
   SlidersHorizontal,
-  Sparkles,
   RotateCcw,
 } from 'lucide-react';
 import type { StickerShape } from '@/store/useStudioStore';
@@ -83,36 +82,36 @@ const HEART_PATH =
 function getSizeRecommendation(mm: number): { badge: string; tip: string; analogy: string } {
   if (mm <= 28) {
     return {
-      badge: 'Mini & Imut',
-      analogy: 'Sekitar seukuran Koin Rp500 (27 mm)',
-      tip: 'Cocok untuk pin mini di kerah baju/lanyard, atau stiker kecil di sudut casing HP & planner.',
+      badge: 'Mini',
+      analogy: 'Sebesar Koin Rp500 (27 mm)',
+      tip: 'Pas untuk pin kecil di kerah baju, lanyard, atau sudut casing HP.',
     };
   }
   if (mm <= 38) {
     return {
-      badge: 'Paling Favorit',
-      analogy: 'Sedikit lebih besar dari Koin Rp500 (≈ tutup botol galon mini)',
-      tip: 'Ukuran paling populer! Pas untuk pin totebag, jaket denim, atau kolase 2–4 stiker di belakang HP.',
+      badge: 'Paling Laris',
+      analogy: 'Sedikit lebih besar dari Koin Rp500',
+      tip: 'Ukuran paling sering dipesan. Pas buat pin totebag, jaket denim, atau kolase stiker di HP.',
     };
   }
   if (mm <= 50) {
     return {
-      badge: 'Sedang & Jelas',
+      badge: 'Sedang',
       analogy: 'Sekitar lebar 2,5 jari orang dewasa',
-      tip: 'Detail gambar & tulisan pendek terlihat jelas. Ideal untuk pin utama di tas ransel, pouch, atau tumbler.',
+      tip: 'Gambar dan tulisan pendek masih terbaca jelas. Cocok untuk pin utama di tas atau pouch.',
     };
   }
   if (mm <= 65) {
     return {
-      badge: 'Besar & Mencolok',
-      analogy: 'Sedikit lebih tinggi dari sisi pendek Kartu ATM (54 mm)',
-      tip: 'Ukuran statement untuk fan-merch, ilustrasi detail, atau stiker utama di buku catatan & laptop.',
+      badge: 'Besar',
+      analogy: 'Sedikit lebih tinggi dari lebar Kartu ATM (54 mm)',
+      tip: 'Pas untuk ilustrasi yang punya banyak detail, fan-merch, atau stiker laptop.',
     };
   }
   return {
     badge: 'Jumbo',
-    analogy: 'Mendekati panjang Kartu ATM / e-KTP (85,6 mm)',
-    tip: 'Sangat menonjol! Ideal untuk stiker hero di tutup laptop, koper, helm, atau botol minum besar.',
+    analogy: 'Hampir sepanjang Kartu ATM atau e-KTP (85,6 mm)',
+    tip: 'Paling mencolok. Cocok ditempel di tutup laptop, koper, atau botol minum besar.',
   };
 }
 
@@ -375,13 +374,13 @@ export function SizeGuideVisualizer({
   const stickerPx = Math.round(sizeMm * stageScale);
 
   return (
-    <div className="bg-[var(--color-paper)] rounded-[24px] border-[1.5px] border-[var(--color-border-warm)] p-5 md:p-6 flex flex-col gap-5">
+    <div className="w-full max-w-full min-w-0 overflow-hidden bg-[var(--color-paper)] rounded-[24px] border-[1.5px] border-[var(--color-border-warm)] p-4 sm:p-5 md:p-6 flex flex-col gap-5">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
+        <div className="min-w-0">
           <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--color-peach-deep)]">
-            <Ruler className="w-3.5 h-3.5" />
-            Simulasi Ukuran Interaktif
+            <Ruler className="w-3.5 h-3.5" aria-hidden="true" />
+            Perbandingan Ukuran
           </div>
           <h3 className="font-heading font-bold text-lg md:text-xl text-[var(--color-cocoa)]">
             Seberapa besar {sizeMm} mm ({(sizeMm / 10).toFixed(1)} cm)?
@@ -402,7 +401,7 @@ export function SizeGuideVisualizer({
               setScene(s.id);
               setDragPos({ x: 50, y: 50 });
             }}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3 min-h-[44px] sm:min-h-[36px] rounded-full text-xs font-semibold border transition-colors ${
               scene === s.id
                 ? 'bg-[var(--color-peach)] border-[var(--color-peach-deep)] text-[var(--color-cocoa)]'
                 : 'bg-[var(--color-cream)] border-[var(--color-border-warm)] text-[var(--color-cocoa-70)] hover:border-[var(--color-peach)]'
@@ -416,9 +415,9 @@ export function SizeGuideVisualizer({
 
       {/* Area Visualisasi Skala */}
       <div
-        className="relative rounded-[20px] border-[1.5px] border-[var(--color-border-warm)] bg-[var(--color-cream)] overflow-hidden flex flex-col items-center justify-center p-4 md:p-6"
+        className="relative w-full max-w-full min-w-0 rounded-[20px] border-[1.5px] border-[var(--color-border-warm)] bg-[var(--color-cream)] overflow-hidden flex flex-col items-center justify-center p-3 sm:p-5 md:p-6"
         style={{
-          minHeight: compact ? 250 : 310,
+          minHeight: compact ? 240 : 300,
           backgroundImage:
             'radial-gradient(rgba(74, 44, 42, 0.08) 1px, transparent 1px)',
           backgroundSize: '16px 16px',
@@ -426,9 +425,9 @@ export function SizeGuideVisualizer({
       >
         {/* 1. MODE: BANDINGKAN SEMUA UKURAN */}
         {scene === 'compare' && (
-          <div className="w-full flex flex-col items-center gap-5">
-            <div className="w-full overflow-x-auto pb-2">
-              <div className="flex items-end justify-center gap-4 md:gap-6 min-w-max px-2 pt-3">
+          <div className="w-full min-w-0 flex flex-col items-center gap-5">
+            <div className="w-full max-w-full overflow-x-auto pb-2">
+              <div className="flex items-end justify-start sm:justify-center gap-3 sm:gap-5 w-max mx-auto px-2 pt-3">
                 {/* Referensi Koin Rp500 (27 mm) */}
                 <div className="flex flex-col items-center gap-2">
                   <div
@@ -507,8 +506,8 @@ export function SizeGuideVisualizer({
                   </div>
                 ))}
               </div>
-              <span className="text-[10px] font-mono text-[var(--color-cocoa-70)]">
-                Skala penggaris (cm) — klik ukuran di atas untuk memilih
+              <span className="text-[10px] font-mono text-[var(--color-cocoa-70)] text-center">
+                Skala penggaris (cm), geser ke samping di HP atau ketuk ukuran di atas
               </span>
             </div>
           </div>
@@ -550,7 +549,7 @@ export function SizeGuideVisualizer({
           </div>
         )}
 
-        {/* 3. MODE: KARTU ATM / e-KTP (85.6 × 54 mm) — DRAGGABLE */}
+        {/* 3. MODE: KARTU ATM / e-KTP (85.6 x 54 mm) */}
         {scene === 'card' && (
           <div className="flex flex-col items-center gap-3">
             <div
@@ -599,7 +598,7 @@ export function SizeGuideVisualizer({
           </div>
         )}
 
-        {/* 4. MODE: CASING HP (71 × 147 mm) — DRAGGABLE */}
+        {/* 4. MODE: CASING HP (71 x 147 mm) */}
         {scene === 'phone' && (
           <div className="flex flex-col items-center gap-3">
             <div
@@ -651,7 +650,7 @@ export function SizeGuideVisualizer({
           </div>
         )}
 
-        {/* 5. MODE: LAPTOP 13" (304 × 212 mm) — DRAGGABLE */}
+        {/* 5. MODE: LAPTOP 13" (304 x 212 mm) */}
         {scene === 'laptop' && (
           <div className="flex flex-col items-center gap-3 w-full overflow-x-auto">
             <div
@@ -833,7 +832,7 @@ export function SizeGuideVisualizer({
 
       {/* Tips & Analogi Ukuran */}
       <div className="rounded-[16px] bg-[var(--color-mint)]/35 border border-[var(--color-mint-deep)]/20 p-3.5 flex items-start gap-2.5">
-        <Sparkles className="w-4 h-4 text-[var(--color-mint-deep)] shrink-0 mt-0.5" />
+        <Ruler className="w-4 h-4 text-[var(--color-mint-deep)] shrink-0 mt-0.5" aria-hidden="true" />
         <div className="text-xs text-[var(--color-cocoa)] leading-relaxed">
           <p className="font-bold">{recommendation.analogy}</p>
           <p className="text-[var(--color-cocoa-70)] mt-0.5">{recommendation.tip}</p>

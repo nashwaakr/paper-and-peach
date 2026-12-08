@@ -20,10 +20,10 @@ export function ShopSizeGuideBanner() {
           </div>
           <div>
             <h2 className="font-heading font-bold text-base md:text-lg text-[var(--color-cocoa)]">
-              Bingung seberapa besar 25mm, 32mm, 44mm, atau 58mm?
+              Ragu 25mm, 32mm, atau 44mm itu seberapa besar?
             </h2>
             <p className="text-xs md:text-sm text-[var(--color-cocoa-70)]">
-              Coba simulasi ukuran interaktif dengan Koin Rp500, Kartu ATM, Casing HP &amp; Laptop.
+              Bandingkan langsung sama Koin Rp500, Kartu ATM, Casing HP, dan Laptop.
             </p>
           </div>
         </div>

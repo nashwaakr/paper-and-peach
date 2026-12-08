@@ -174,7 +174,7 @@ export function ShopCatalog() {
             Katalog Produk
           </h1>
           <p className="text-sm sm:text-base text-[var(--mute)] mt-2 max-w-2xl leading-relaxed">
-            Pilih karya siap cetak dari koleksi Desain Orisinal Brand, atau unggah karyamu sendiri melalui jalur Custom Print.
+            Pilih desain siap cetak dari koleksi Paper and Peach, atau unggah gambarmu sendiri buat dicetak custom.
           </p>
         </div>
         <Link href="/studio">
@@ -259,7 +259,7 @@ export function ShopCatalog() {
               Desain Orisinal Brand
             </h2>
             <p className="text-xs sm:text-sm text-[var(--mute)] mt-1">
-              Karya eksklusif Paper and Peach yang langsung dipublikasikan dari panel admin.
+              Desain eksklusif buatan Paper and Peach yang siap langsung dipesan.
             </p>
           </div>
           <span className="text-xs font-medium text-[var(--mute)]">
@@ -284,7 +284,7 @@ export function ShopCatalog() {
               Belum ada desain orisinal yang tayang
             </p>
             <p className="text-sm text-[var(--mute)] mt-1">
-              Admin dapat mengunggah dan memublikasikan karya eksklusif melalui Dashboard Admin, atau kamu bisa langsung membuat Custom Print di bawah.
+              Belum ada desain orisinal yang tayang saat ini. Kamu tetap bisa unggah gambarmu sendiri di bagian Custom Print di bawah.
             </p>
           </div>
         ) : (
@@ -363,10 +363,10 @@ export function ShopCatalog() {
           <div className="flex items-baseline justify-between gap-4 mb-5">
             <div>
               <h2 className="font-heading font-semibold text-2xl tracking-[-0.03em] text-[var(--ink)]">
-                Custom Print (Desain Sendiri)
+                Custom Print (Pakai Desainmu Sendiri)
               </h2>
               <p className="text-xs sm:text-sm text-[var(--mute)] mt-1">
-                Unggah gambarmu atau gunakan Online Photobooth, lalu atur langsung di Design Studio.
+                Unggah foto atau gambarmu sendiri, lalu atur posisinya di Studio sebelum dicetak.
               </p>
             </div>
           </div>

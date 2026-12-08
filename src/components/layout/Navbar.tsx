@@ -38,11 +38,11 @@ export function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 editorial-glass border-b border-[var(--line)]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+    <header className="sticky top-0 z-40 w-full max-w-full overflow-x-clip editorial-glass border-b border-[var(--line)]">
+      <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
         <Link
           href="/"
-          className="inline-flex items-center gap-3 shrink-0 min-h-[44px] pr-4 border-r border-stone-300 group"
+          className="inline-flex items-center gap-2 sm:gap-3 shrink-0 min-w-0 min-h-[44px] pr-2.5 sm:pr-4 border-r border-stone-300 group"
           onClick={() => setMobileOpen(false)}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -51,9 +51,9 @@ export function Navbar() {
             alt="Logo Paper and Peach"
             width={36}
             height={36}
-            className="w-9 h-9 aspect-square shrink-0 transition-transform duration-200 group-hover:scale-105"
+            className="w-8 h-8 sm:w-9 sm:h-9 aspect-square shrink-0 transition-transform duration-200 group-hover:scale-105"
           />
-          <span className="font-heading font-extrabold text-[18px] sm:text-[20px] leading-none tracking-[-0.04em] uppercase text-[var(--ink)]">
+          <span className="font-heading font-extrabold text-[15px] sm:text-[20px] leading-none tracking-[-0.04em] uppercase text-[var(--ink)] whitespace-nowrap">
             PAPER &amp; PEACH
           </span>
         </Link>
@@ -78,16 +78,16 @@ export function Navbar() {
           })}
         </nav>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <Link
             href="/cart"
             onClick={() => setMobileOpen(false)}
             aria-label={`Keranjang, ${cartReady ? itemCount : 0} item`}
-            className="inline-flex items-center gap-2.5 pl-3.5 pr-1.5 min-h-[44px] rounded-full bg-[var(--surface)] border border-[var(--line)] text-sm font-medium text-[var(--ink)] hover:border-[var(--ink)] transition-colors"
+            className="inline-flex items-center gap-1.5 sm:gap-2.5 pl-2.5 sm:pl-3.5 pr-1.5 min-h-[44px] rounded-full bg-[var(--surface)] border border-[var(--line)] text-xs sm:text-sm font-medium text-[var(--ink)] hover:border-[var(--ink)] transition-colors"
           >
-            <ShoppingBag className="w-4 h-4 text-[var(--ink)]" aria-hidden="true" />
+            <ShoppingBag className="w-4 h-4 text-[var(--ink)] shrink-0" aria-hidden="true" />
             <span className="hidden sm:inline">Keranjang</span>
-            <span className="min-w-[26px] h-[26px] px-1.5 rounded-full bg-[var(--ink)] text-white text-xs font-semibold flex items-center justify-center">
+            <span className="min-w-[24px] h-[24px] sm:min-w-[26px] sm:h-[26px] px-1.5 rounded-full bg-[var(--ink)] text-white text-xs font-semibold flex items-center justify-center">
               {cartReady ? itemCount : 0}
             </span>
           </Link>
@@ -97,7 +97,7 @@ export function Navbar() {
             aria-label={mobileOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((v) => !v)}
-            className="md:hidden inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-full bg-[var(--surface)] border border-[var(--line)] text-sm font-medium text-[var(--ink)] hover:border-[var(--ink)] transition-colors"
+            className="md:hidden inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-full bg-[var(--surface)] border border-[var(--line)] text-xs font-semibold text-[var(--ink)] hover:border-[var(--ink)] transition-colors"
           >
             {mobileOpen ? (
               <>

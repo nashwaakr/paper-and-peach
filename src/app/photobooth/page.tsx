@@ -218,13 +218,13 @@ export default function PhotoboothPage() {
             Photobooth
           </h1>
           <p className="text-sm sm:text-base text-[var(--mute)] mt-2 max-w-xl">
-            Pilih frame ilustrasi koleksi Paper and Peach atau bingkai minimalis bawaan, ambil pose berurutan dari browser, lalu cetak sebagai kertas photobooth, stiker, atau pin.
+            Pilih frame lucu dari Paper and Peach atau bingkai polos minimalis, foto langsung dari HP/laptop, lalu cetak jadi kertas photobooth, stiker, atau pin.
           </p>
         </div>
 
         <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--mute)] w-fit">
           <ShieldCheck className="w-4 h-4 text-[var(--ink)] shrink-0" aria-hidden="true" />
-          <span>Diproses di perangkat Anda. Diunggah hanya saat Anda memesan cetak.</span>
+          <span>Fotomu diproses langsung di perangkat, cuma diunggah pas kamu klik pesan.</span>
         </div>
       </header>
 

@@ -844,7 +844,7 @@ export function EditorialHome() {
             </h1>
 
             <p className="animate-fade-up delay-150 mt-4 text-sm sm:text-base text-[var(--mute)] leading-relaxed max-w-md mx-auto">
-              Katalog pin custom, stiker die-cut, dan photobooth online. Langsung desain dan pesan tanpa perlu akun.
+              Pin custom, stiker die-cut, dan photobooth online. Langsung edit lalu pesan tanpa bikin akun.
             </p>
 
             {/* Primary Black Pill CTA (46px, arrow rotates -45deg on hover) */}
@@ -1035,7 +1035,7 @@ export function EditorialHome() {
       {!focusedId && (
         <div className="fixed bottom-3 sm:bottom-5 inset-x-3 sm:inset-x-6 z-30 flex items-center justify-between gap-3 pointer-events-none">
           <p className="hidden md:block text-xs font-medium text-[var(--mute)]">
-            Tarik untuk melempar · Gulir untuk memutar · Klik untuk membuka
+            Tarik buat melempar · Gulir untuk putar · Ketuk untuk lihat detail
           </p>
 
           <div className="ml-auto pointer-events-auto flex items-center gap-2">

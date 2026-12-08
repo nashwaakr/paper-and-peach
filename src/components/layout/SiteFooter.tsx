@@ -11,8 +11,8 @@ export function SiteFooter() {
   }
 
   return (
-    <footer className="mt-auto border-t border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+    <footer className="mt-auto w-full max-w-full overflow-x-clip border-t border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]">
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-8">
           {/* Logo Bulat Editorial 120px + Identitas & Kontak */}
           <div className="flex flex-col sm:flex-row sm:items-center gap-5">
@@ -35,10 +35,10 @@ export function SiteFooter() {
                 PAPER &amp; PEACH
               </p>
               <p className="text-sm text-[var(--mute)] mt-1 leading-relaxed">
-                Studio cetak pin custom, paket stiker die-cut, dan photobooth online tanpa perlu membuat akun.
+                Cetak pin custom, stiker die-cut, dan photobooth langsung dari browser. Pesan tanpa perlu login.
               </p>
               <p className="text-xs text-[var(--mute)] mt-2.5">
-                Surabaya, Jawa Timur · Cetak 300 DPI · Pengiriman seluruh Indonesia
+                Surabaya · Cetak 300 DPI · Kirim ke seluruh Indonesia
               </p>
             </div>
           </div>

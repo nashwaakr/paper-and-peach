@@ -33,11 +33,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="id"
-      className={`${interTight.variable} ${inter.variable} h-full antialiased`}
+      className={`${interTight.variable} ${inter.variable} h-full w-full max-w-full overflow-x-clip antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[var(--paper)] text-[var(--ink)]">
+      <body className="min-h-full w-full max-w-full overflow-x-clip flex flex-col bg-[var(--paper)] text-[var(--ink)]">
         <Navbar />
-        <div className="flex-1 flex flex-col">{children}</div>
+        <div className="flex-1 flex flex-col w-full max-w-full min-w-0">{children}</div>
         <SiteFooter />
       </body>
     </html>

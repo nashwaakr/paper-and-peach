@@ -1,6 +1,7 @@
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
-import { Upload, X, Maximize, Minimize } from 'lucide-react';
+import Link from 'next/link';
+import { Upload, X, Maximize, Minimize, Camera } from 'lucide-react';
 import { useStudioStore } from '@/store/useStudioStore';
 import { ColorPicker } from './ColorPicker';
 import { ACCEPTED_TYPES, MAX_UPLOAD_BYTES, fileToDataUrl } from '@/lib/image';
@@ -21,30 +22,46 @@ import {
 const FONTS = ['Georgia', 'Trebuchet MS', 'Verdana', 'Courier New', 'Comic Sans MS', 'Impact'];
 
 const ELEMENTS: { kind: ElementKind; label: string }[] = [
-  { kind: 'circle', label: 'Circle' },
-  { kind: 'square', label: 'Square' },
-  { kind: 'triangle', label: 'Triangle' },
-  { kind: 'heart', label: 'Heart' },
-  { kind: 'star', label: 'Star' },
+  { kind: 'circle', label: 'Lingkaran' },
+  { kind: 'square', label: 'Kotak' },
+  { kind: 'triangle', label: 'Segitiga' },
+  { kind: 'heart', label: 'Hati' },
+  { kind: 'star', label: 'Bintang' },
 ];
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="mb-6">
-      <h3 className="text-sm font-semibold text-[var(--color-cocoa)] mb-3">{title}</h3>
+    <div className="mb-5">
+      <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--mute)] mb-2.5">
+        {title}
+      </h3>
       {children}
     </div>
   );
 }
 
 const primaryBtn =
-  'w-full py-3 rounded-[16px] border-[1.5px] border-[var(--color-peach-deep)] bg-[var(--color-peach-soft)] text-[var(--color-cocoa)] font-semibold hover:brightness-95 transition disabled:opacity-50 disabled:cursor-not-allowed';
+  'w-full min-h-[44px] py-2.5 px-4 rounded-full bg-[var(--ink)] text-white text-sm font-semibold hover:opacity-90 transition disabled:opacity-45 disabled:cursor-not-allowed';
 
 export function ToolPanel() {
   const {
-    canvas, selectedTool, setTool, hasSelection, activeText, setActiveText,
-    color, setColor, brushColor, setBrushColor, brushSize, setBrushSize, bgColor, setBgColor,
-    uploads, addUpload, removeUpload,
+    canvas,
+    selectedTool,
+    setTool,
+    hasSelection,
+    activeText,
+    setActiveText,
+    color,
+    setColor,
+    brushColor,
+    setBrushColor,
+    brushSize,
+    setBrushSize,
+    bgColor,
+    setBgColor,
+    uploads,
+    addUpload,
+    removeUpload,
   } = useStudioStore();
 
   const fileRef = useRef<HTMLInputElement>(null);
@@ -71,7 +88,6 @@ export function ToolPanel() {
     };
   }, []);
 
-  // Saat ada teks terpilih di canvas, panel menampilkan & mengedit teks itu.
   const shownText = activeText ? activeText.text : text;
   const shownFont = activeText ? activeText.fontFamily : font;
   const shownSize = activeText ? activeText.fontSize : fontSize;
@@ -84,12 +100,11 @@ export function ToolPanel() {
   const pickColor = (c: string) => {
     setColor(c);
     if (canvas) {
-      applyColorToSelection(canvas, c); // ikut mengubah objek yang sedang dipilih
+      applyColorToSelection(canvas, c);
       refreshActiveText();
     }
   };
 
-  // Terima satu atau beberapa file (dari tombol atau drag & drop).
   const handleFiles = async (files: FileList | File[]) => {
     if (!canvas) return;
     const list = Array.from(files);
@@ -100,17 +115,21 @@ export function ToolPanel() {
     let added = 0;
     for (const file of list) {
       if (!ACCEPTED_TYPES.includes(file.type)) {
-        problems.push(`${file.name}: format tidak didukung (pakai PNG, JPG, WebP, GIF, atau SVG).`);
+        problems.push(`${file.name}: format harus PNG, JPG, WebP, GIF, atau SVG.`);
         continue;
       }
       if (file.size > MAX_UPLOAD_BYTES) {
-        problems.push(`${file.name}: ukuran lebih dari 10 MB.`);
+        problems.push(`${file.name}: ukuran maksimal 10 MB.`);
         continue;
       }
       try {
         const src = await fileToDataUrl(file);
         await addImageFromUrl(canvas, src);
-        addUpload({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, name: file.name, src });
+        addUpload({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          name: file.name,
+          src,
+        });
         added++;
       } catch {
         problems.push(`${file.name}: gambar tidak bisa dibaca, coba file lain.`);
@@ -129,7 +148,7 @@ export function ToolPanel() {
   if (selectedTool === 'select') {
     body = (
       <>
-        <Section title="Sticker background">
+        <Section title="Warna Latar">
           <ColorPicker
             value={bgColor}
             onChange={(c) => {
@@ -138,12 +157,12 @@ export function ToolPanel() {
             }}
           />
         </Section>
-        <Section title="Selected object color">
+        <Section title="Warna Objek Terpilih">
           <ColorPicker value={color} onChange={pickColor} />
-          <p className="text-xs text-[var(--color-cocoa-70)] mt-3">
+          <p className="text-xs text-[var(--mute)] mt-3 leading-relaxed">
             {hasSelection
-              ? 'Click a color to recolor the selected text, shape, or doodle.'
-              : 'Select an object on the canvas first. Press Delete to remove it.'}
+              ? 'Ketuk warna untuk ganti warna teks, bentuk, atau coretan yang sedang dipilih.'
+              : 'Ketuk objek di kanvas dulu untuk mengubah warnanya.'}
           </p>
         </Section>
       </>
@@ -153,7 +172,7 @@ export function ToolPanel() {
   if (selectedTool === 'upload') {
     body = (
       <>
-        <Section title="Upload your photo">
+        <Section title="Unggah Gambar">
           <input
             ref={fileRef}
             type="file"
@@ -169,80 +188,83 @@ export function ToolPanel() {
             type="button"
             disabled={!canvas || uploading}
             onClick={() => fileRef.current?.click()}
-            onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
             onDragLeave={() => setDragging(false)}
             onDrop={(e) => {
               e.preventDefault();
               setDragging(false);
               handleFiles(e.dataTransfer.files);
             }}
-            className={`w-full flex flex-col items-center gap-2 py-10 rounded-[16px] border-[1.5px] border-dashed border-[var(--color-peach-deep)] text-[var(--color-cocoa)] font-semibold transition disabled:opacity-50 ${
-              dragging ? 'bg-[var(--color-peach-soft)]' : 'bg-[var(--color-cream)] hover:bg-[var(--color-peach-soft)]'
+            className={`w-full flex flex-col items-center gap-2 py-8 px-3 rounded-[16px] border border-dashed border-[var(--ink)] text-[var(--ink)] font-semibold transition disabled:opacity-50 ${
+              dragging ? 'bg-[#FFE066]/45' : 'bg-[var(--paper)] hover:bg-[#FFE066]/25'
             }`}
           >
-            <Upload size={28} />
-            {uploading ? 'Adding…' : 'Choose or drop image'}
-            <span className="text-xs font-normal text-[var(--color-cocoa-70)]">
-              PNG, JPG, WebP, GIF, SVG · max 10 MB
+            <Upload size={24} aria-hidden="true" />
+            <span className="text-sm">{uploading ? 'Memasang...' : 'Pilih gambar dari galeri'}</span>
+            <span className="text-xs font-normal text-[var(--mute)]">
+              PNG, JPG, WebP, GIF, SVG · maks 10 MB
             </span>
           </button>
-          {error && <p className="text-xs text-red-600 mt-3">{error}</p>}
-          <p className="text-xs text-[var(--color-cocoa-70)] mt-3">
-            Drag the image to move it, and use the corner handles to resize or rotate.
+          {error && <p className="text-xs text-[#B91C1C] mt-3">{error}</p>}
+          <p className="text-xs text-[var(--mute)] mt-3 leading-relaxed">
+            Geser gambar untuk pindah posisi, lalu tarik sudutnya untuk ubah ukuran atau putar.
           </p>
         </Section>
 
         {activeIsImage && (
-          <Section title="Selected photo">
-            <div className="grid grid-cols-2 gap-3">
-              <button type="button" className={`${primaryBtn} flex items-center justify-center gap-2`}
-                onClick={() => canvas && fitSelectedImage(canvas, 'fit')}>
-                <Minimize size={16} /> Fit
+          <Section title="Atur Foto Terpilih">
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                className="min-h-[44px] rounded-full border border-[var(--line)] bg-[var(--paper)] hover:border-[var(--ink)] text-xs font-semibold text-[var(--ink)] flex items-center justify-center gap-1.5"
+                onClick={() => canvas && fitSelectedImage(canvas, 'fit')}
+              >
+                <Minimize size={15} aria-hidden="true" /> Pas (Fit)
               </button>
-              <button type="button" className={`${primaryBtn} flex items-center justify-center gap-2`}
-                onClick={() => canvas && fitSelectedImage(canvas, 'fill')}>
-                <Maximize size={16} /> Fill
+              <button
+                type="button"
+                className="min-h-[44px] rounded-full border border-[var(--line)] bg-[var(--paper)] hover:border-[var(--ink)] text-xs font-semibold text-[var(--ink)] flex items-center justify-center gap-1.5"
+                onClick={() => canvas && fitSelectedImage(canvas, 'fill')}
+              >
+                <Maximize size={15} aria-hidden="true" /> Penuh (Fill)
               </button>
             </div>
-            <p className="text-xs text-[var(--color-cocoa-70)] mt-3">
-              Fit shows the whole photo. Fill covers the entire sticker.
-            </p>
           </Section>
         )}
 
         {uploads.length > 0 && (
-          <Section title="Your uploads">
+          <Section title="Riwayat Unggahan">
             <div className="grid grid-cols-3 gap-2">
               {uploads.map((u) => (
                 <div key={u.id} className="relative group">
                   <button
                     type="button"
-                    title={`Add ${u.name} again`}
+                    title={`Pasang ${u.name} lagi`}
                     disabled={!canvas}
                     onClick={async () => {
                       if (!canvas) return;
                       await addImageFromUrl(canvas, u.src);
                       setTool('select');
                     }}
-                    className="block w-full aspect-square rounded-[12px] overflow-hidden border-[1.5px] border-[var(--color-border-warm)] bg-[var(--color-cream)] hover:border-[var(--color-peach-deep)] transition"
+                    className="block w-full aspect-square rounded-[12px] overflow-hidden border border-[var(--line)] bg-[var(--paper)] hover:border-[var(--ink)] transition"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={u.src} alt={u.name} className="w-full h-full object-cover" />
                   </button>
                   <button
                     type="button"
-                    aria-label={`Remove ${u.name} from uploads`}
+                    aria-label={`Hapus ${u.name}`}
                     onClick={() => removeUpload(u.id)}
-                    className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-white border border-[var(--color-border-warm)] text-[var(--color-cocoa)] hidden group-hover:flex items-center justify-center"
+                    className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-white border border-[var(--line)] text-[var(--ink)] flex items-center justify-center"
                   >
-                    <X size={12} />
+                    <X size={12} aria-hidden="true" />
                   </button>
                 </div>
               ))}
             </div>
-            <p className="text-xs text-[var(--color-cocoa-70)] mt-3">
-              Click a photo to add it to the sticker again.
-            </p>
           </Section>
         )}
       </>
@@ -252,7 +274,7 @@ export function ToolPanel() {
   if (selectedTool === 'text') {
     body = (
       <>
-        <Section title={activeText ? 'Editing selected text' : 'Your text'}>
+        <Section title={activeText ? 'Edit Teks Terpilih' : 'Tulis Teks'}>
           <input
             value={shownText}
             onChange={(e) => {
@@ -264,11 +286,11 @@ export function ToolPanel() {
                 setText(v);
               }
             }}
-            placeholder="Type something sweet"
-            className="w-full px-4 py-3 rounded-[16px] border-[1.5px] border-[var(--color-border-warm)] bg-[var(--color-cream)] text-[var(--color-cocoa)] outline-none focus:border-[var(--color-peach-deep)]"
+            placeholder="Tulis teks di sini..."
+            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)] outline-none focus:border-[var(--ink)]"
           />
         </Section>
-        <Section title="Font">
+        <Section title="Jenis Huruf">
           <select
             value={shownFont}
             onChange={(e) => {
@@ -278,16 +300,21 @@ export function ToolPanel() {
                 refreshActiveText();
               }
             }}
-            className="w-full px-4 py-3 rounded-[16px] border-[1.5px] border-[var(--color-border-warm)] bg-[var(--color-cream)] text-[var(--color-cocoa)]"
+            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)]"
           >
             {FONTS.map((f) => (
-              <option key={f} value={f} style={{ fontFamily: f }}>{f}</option>
+              <option key={f} value={f} style={{ fontFamily: f }}>
+                {f}
+              </option>
             ))}
           </select>
         </Section>
-        <Section title={`Size: ${shownSize}`}>
+        <Section title={`Ukuran: ${shownSize}`}>
           <input
-            type="range" min={16} max={140} value={shownSize}
+            type="range"
+            min={16}
+            max={140}
+            value={shownSize}
             onChange={(e) => {
               const n = Number(e.target.value);
               setFontSize(n);
@@ -296,10 +323,10 @@ export function ToolPanel() {
                 refreshActiveText();
               }
             }}
-            className="w-full accent-[var(--color-peach-deep)]"
+            className="w-full accent-[#141414]"
           />
         </Section>
-        <Section title="Color">
+        <Section title="Warna">
           <ColorPicker value={shownColor} onChange={pickColor} />
         </Section>
         <button
@@ -317,11 +344,8 @@ export function ToolPanel() {
             setText('');
           }}
         >
-          {activeText ? 'Add another text' : 'Add text'}
+          {activeText ? 'Tambah Teks Lain' : 'Tambahkan Teks'}
         </button>
-        <p className="text-xs text-[var(--color-cocoa-70)] mt-3">
-          Click any text on the canvas to edit it here. Drag to move it, or double-click to type directly on the canvas.
-        </p>
       </>
     );
   }
@@ -329,24 +353,27 @@ export function ToolPanel() {
   if (selectedTool === 'draw') {
     body = (
       <>
-        <Section title="Brush color">
+        <Section title="Warna Kuas">
           <ColorPicker value={brushColor} onChange={setBrushColor} />
         </Section>
-        <Section title={`Brush size: ${brushSize}`}>
+        <Section title={`Ukuran Kuas: ${brushSize} px`}>
           <input
-            type="range" min={2} max={40} value={brushSize}
+            type="range"
+            min={2}
+            max={40}
+            value={brushSize}
             onChange={(e) => setBrushSize(Number(e.target.value))}
-            className="w-full accent-[var(--color-peach-deep)]"
+            className="w-full accent-[#141414]"
           />
-          <div className="mt-4 h-12 flex items-center justify-center rounded-[16px] bg-[var(--color-cream)] border-[1.5px] border-[var(--color-border-warm)]">
+          <div className="mt-3 h-12 flex items-center justify-center rounded-[12px] bg-[var(--paper)] border border-[var(--line)]">
             <span
               className="rounded-full"
               style={{ width: brushSize, height: brushSize, backgroundColor: brushColor }}
             />
           </div>
         </Section>
-        <p className="text-xs text-[var(--color-cocoa-70)]">
-          Draw straight on the canvas. Switch to Select to move or recolor your doodles.
+        <p className="text-xs text-[var(--mute)] leading-relaxed">
+          Coret langsung di atas kanvas. Pindah ke tab Pilih kalau mau geser hasil gambarnya.
         </p>
       </>
     );
@@ -355,11 +382,11 @@ export function ToolPanel() {
   if (selectedTool === 'elements') {
     body = (
       <>
-        <Section title="Color">
+        <Section title="Warna Bentuk">
           <ColorPicker value={color} onChange={pickColor} />
         </Section>
-        <Section title="Shapes">
-          <div className="grid grid-cols-2 gap-3">
+        <Section title="Bentuk Dasar">
+          <div className="grid grid-cols-2 gap-2">
             {ELEMENTS.map((el) => (
               <button
                 key={el.kind}
@@ -370,7 +397,7 @@ export function ToolPanel() {
                   await addShape(canvas, el.kind, color);
                   setTool('select');
                 }}
-                className="py-4 rounded-[16px] border-[1.5px] border-[var(--color-border-warm)] bg-[var(--color-cream)] text-[var(--color-cocoa)] font-semibold hover:border-[var(--color-peach-deep)] hover:bg-[var(--color-peach-soft)] transition disabled:opacity-50"
+                className="min-h-[44px] py-2.5 px-3 rounded-[12px] border border-[var(--line)] bg-[var(--paper)] text-xs font-semibold text-[var(--ink)] hover:border-[var(--ink)] transition disabled:opacity-50"
               >
                 {el.label}
               </button>
@@ -379,7 +406,7 @@ export function ToolPanel() {
         </Section>
         <Section title="Desain Orisinal Brand">
           {brandAssets.length === 0 ? (
-            <p className="text-xs text-[var(--color-cocoa-70)]">
+            <p className="text-xs text-[var(--mute)]">
               Belum ada desain orisinal yang dipublikasikan admin.
             </p>
           ) : (
@@ -420,14 +447,23 @@ export function ToolPanel() {
 
   if (selectedTool === 'photobooth') {
     body = (
-      <p className="text-sm text-[var(--color-cocoa-70)]">
-        Photobooth is not available yet. Use Upload to add a photo for now.
-      </p>
+      <div className="flex flex-col gap-3">
+        <p className="text-xs text-[var(--mute)] leading-relaxed">
+          Ambil foto langsung lewat Photobooth Online, lalu kirim ke Studio ini untuk dijadikan pin atau stiker.
+        </p>
+        <Link
+          href="/photobooth"
+          className="min-h-[44px] px-4 rounded-full bg-[var(--ink)] text-white text-xs font-semibold inline-flex items-center justify-center gap-2"
+        >
+          <Camera size={15} aria-hidden="true" />
+          <span>Buka Photobooth</span>
+        </Link>
+      </div>
     );
   }
 
   return (
-    <aside className="w-72 shrink-0 bg-[var(--color-paper)] border-l-[1.5px] border-[var(--color-border-warm)] p-5 overflow-y-auto">
+    <aside className="w-full lg:w-72 shrink-0 bg-[var(--surface)] border-t lg:border-t-0 lg:border-l border-[var(--line)] p-4 sm:p-5 overflow-y-auto">
       {body}
     </aside>
   );

@@ -9,7 +9,11 @@ import {
 import { PAYMENT_METHODS, type PaymentMethodId } from '@/lib/config';
 import { getProduct, getUnitPrice } from '@/lib/pricing';
 import { getPhotoboothUnitPrice, type PhotoLayout } from '@/lib/photoboothConfig';
-import { getCourierById, isCourierAvailable } from '@/lib/shipping';
+import {
+  getCourierById,
+  isCourierAvailable,
+  validateIndonesianPostalCode,
+} from '@/lib/shipping';
 import type { ProductFinish } from '@/types/product';
 import { emitOrderEvent } from '@/lib/server/orderEvents';
 import type { CreateOrderInput, Order, OrderItemType } from '@/types/order';
@@ -158,11 +162,15 @@ export async function POST(request: NextRequest) {
     if (address.length < 10) {
       return NextResponse.json({ error: 'Alamat lengkap minimal 10 karakter.' }, { status: 400 });
     }
-    if (!city || !province || !/^\d{5}$/.test(postalCode)) {
+    if (!city || !province) {
       return NextResponse.json(
-        { error: 'Provinsi, kota, dan kode pos 5 digit wajib diisi.' },
+        { error: 'Provinsi dan kota wajib dipilih.' },
         { status: 400 }
       );
+    }
+    const postalError = validateIndonesianPostalCode(postalCode, province, city);
+    if (postalError) {
+      return NextResponse.json({ error: postalError }, { status: 400 });
     }
 
     const courier = getCourierById(sanitizeText(body.shippingId, 40));

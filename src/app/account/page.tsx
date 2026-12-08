@@ -65,28 +65,30 @@ function OrderCard({ order }: { order: Order }) {
         <Badge variant={getBadgeVariant(status)}>{ORDER_STATUS_LABEL[status]}</Badge>
       </div>
 
-      {/* Status Progress Bar */}
+      {/* Status Progress Bar (scroll horizontal aman di HP 360px) */}
       {status !== 'cancelled' && (
-        <div className="grid grid-cols-5 gap-1.5 mb-5">
-          {PROGRESS_STEPS.map((s, idx) => {
-            const done = activeIdx >= idx;
-            return (
-              <div key={s} className="flex flex-col gap-1">
-                <div
-                  className={`h-2 rounded-full transition-colors ${
-                    done ? 'bg-[var(--color-peach-deep)]' : 'bg-[var(--color-border-warm)]'
-                  }`}
-                />
-                <span
-                  className={`text-[11px] leading-tight ${
-                    done ? 'text-[var(--color-cocoa)] font-semibold' : 'text-[var(--color-cocoa-70)]'
-                  }`}
-                >
-                  {ORDER_STATUS_LABEL[s]}
-                </span>
-              </div>
-            );
-          })}
+        <div className="w-full overflow-x-auto pb-1 mb-5">
+          <div className="grid grid-cols-5 gap-2 min-w-[360px]">
+            {PROGRESS_STEPS.map((s, idx) => {
+              const done = activeIdx >= idx;
+              return (
+                <div key={s} className="flex flex-col gap-1">
+                  <div
+                    className={`h-2 rounded-full transition-colors ${
+                      done ? 'bg-[var(--ink)]' : 'bg-[var(--line)]'
+                    }`}
+                  />
+                  <span
+                    className={`text-[10px] sm:text-[11px] leading-tight ${
+                      done ? 'text-[var(--ink)] font-semibold' : 'text-[var(--mute)]'
+                    }`}
+                  >
+                    {ORDER_STATUS_LABEL[s]}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -120,10 +122,14 @@ function OrderCard({ order }: { order: Order }) {
       </div>
 
       {waLink && (
-        <a href={waLink} target="_blank" rel="noopener noreferrer" className="inline-block mt-4">
-          <Button variant="secondary" size="sm" className="gap-2">
-            <MessageCircle className="w-4 h-4" /> Konfirmasi Pembayaran via WhatsApp
-          </Button>
+        <a
+          href={waLink}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex w-full sm:w-auto items-center justify-center gap-2 min-h-[44px] px-4 mt-4 rounded-full bg-[#1B4B36] text-white text-xs sm:text-sm font-semibold hover:bg-[#143A29] transition-colors"
+        >
+          <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>Konfirmasi ke Admin via WhatsApp</span>
         </a>
       )}
     </div>
@@ -253,12 +259,12 @@ function OrderTrackingContent() {
         <ArrowLeft className="w-4 h-4" /> Kembali ke Beranda
       </Link>
 
-      <div className="mb-8">
-        <h1 className="text-3xl md:text-4xl font-heading font-bold text-[var(--color-cocoa)] mb-2">
+      <div className="mb-7">
+        <h1 className="text-2xl sm:text-3xl md:text-4xl font-heading font-bold text-[var(--ink)] mb-2">
           Lacak &amp; Riwayat Pesanan
         </h1>
-        <p className="text-[var(--color-cocoa-70)]">
-          Tidak perlu login atau buat akun. Masukkan <strong>Nomor Pesanan</strong> (mis. <code className="font-mono">PP-123456</code>) atau <strong>Nomor WhatsApp</strong> untuk melihat status terbaru dari admin.
+        <p className="text-sm sm:text-base text-[var(--mute)] leading-relaxed">
+          Cukup tulis <strong>Nomor Pesanan</strong> (mis. <code className="font-mono">PP-123456</code>) atau <strong>Nomor WhatsApp</strong> yang kamu pakai saat checkout untuk cek progres cetakmu.
         </p>
       </div>
 

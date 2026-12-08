@@ -62,9 +62,14 @@
 
   html {
     scroll-behavior: smooth;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
   }
 
   body {
+    width: 100%;
+    max-width: 100%;
     background-color: var(--paper);
     color: var(--ink);
     font-family: var(--font-body);

@@ -162,7 +162,7 @@ export function HeroTopBar({
                   searchInputRef.current?.blur();
                 }
               }}
-              placeholder={`Cari ${items.length} produk & format...`}
+              placeholder={`Cari dari ${items.length} produk...`}
               className="w-full h-11 md:h-10 pl-10 pr-10 rounded-full editorial-glass border border-[var(--line)] text-xs sm:text-sm text-[var(--ink)] placeholder:text-[var(--mute)] focus:border-[var(--ink)] transition-colors"
             />
             <kbd
@@ -181,7 +181,7 @@ export function HeroTopBar({
               >
                 {matches.length === 0 ? (
                   <p className="px-3 py-3 text-xs text-[var(--mute)] text-center">
-                    Tidak ditemukan hasil untuk &ldquo;{query}&rdquo;. Coba kata pin, stiker, atau photobooth.
+                    Belum ada produk yang cocok untuk &ldquo;{query}&rdquo;. Coba kata pin, stiker, atau photobooth.
                   </p>
                 ) : (
                   matches.map((it) => (

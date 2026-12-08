@@ -18,15 +18,20 @@ const newId = () =>
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
 const selectClass =
-  'w-full px-4 py-3 rounded-[16px] border-[1.5px] border-[var(--color-border-warm)] bg-[var(--color-cream)] text-[var(--color-cocoa)] outline-none focus:border-[var(--color-peach-deep)]';
+  'w-full min-h-[44px] px-4 py-2.5 rounded-[14px] border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)] outline-none focus:border-[var(--ink)]';
 
 export interface OrderSnapshot {
-  preview: string; // PNG desain saat tombol "Order" ditekan
-  isEmpty: boolean; // true bila belum ada isi selain latar
+  preview: string;
+  isEmpty: boolean;
 }
 
-/** Modal hanya dipasang saat dibuka, jadi state-nya selalu mulai dari awal. */
-export function OrderModal({ snapshot, onClose }: { snapshot: OrderSnapshot | null; onClose: () => void }) {
+export function OrderModal({
+  snapshot,
+  onClose,
+}: {
+  snapshot: OrderSnapshot | null;
+  onClose: () => void;
+}) {
   if (!snapshot) return null;
   return <OrderDialog snapshot={snapshot} onClose={onClose} />;
 }
@@ -45,11 +50,13 @@ function OrderDialog({ snapshot, onClose }: { snapshot: OrderSnapshot; onClose: 
   const [added, setAdded] = useState(false);
   const [showSizePreview, setShowSizePreview] = useState(false);
 
-  const parsedSizeMm = parseInt((canvasConfig.sizeLabel ?? '32mm').replace(/[^\d]/g, ''), 10) || 32;
+  const parsedSizeMm =
+    parseInt((canvasConfig.sizeLabel ?? '32mm').replace(/[^\d]/g, ''), 10) || 32;
 
   const product = getProduct(productId) ?? mockProducts[0];
-  // Kalau produk berganti dan finishing lama tidak tersedia, pakai finishing pertama produk itu.
-  const finish = product.finishes.includes(finishChoice) ? finishChoice : product.finishes[0];
+  const finish = product.finishes.includes(finishChoice)
+    ? finishChoice
+    : product.finishes[0];
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -60,20 +67,19 @@ function OrderDialog({ snapshot, onClose }: { snapshot: OrderSnapshot; onClose: 
   const unitPrice = getUnitPrice(product, quantity);
   const nextTier = getNextTier(product, quantity);
 
-  const buildItem = (): CartItem => {
-    return {
-      id: newId(),
-      productId: product.id,
-      productName: product.name,
-      category: product.category,
-      shape: canvasConfig.shape,
-      size: canvasConfig.sizeLabel ?? '',
-      finish,
-      quantity,
-      pricePerUnit: unitPrice,
-      designImageUrl: preview,
-    };
-  };
+  const buildItem = (): CartItem => ({
+    id: newId(),
+    itemType: 'custom_print',
+    productId: product.id,
+    productName: product.name,
+    category: product.category,
+    shape: canvasConfig.shape,
+    size: canvasConfig.sizeLabel ?? '',
+    finish,
+    quantity,
+    pricePerUnit: unitPrice,
+    designImageUrl: preview,
+  });
 
   const handleAdd = () => {
     addItem(buildItem());
@@ -87,160 +93,204 @@ function OrderDialog({ snapshot, onClose }: { snapshot: OrderSnapshot; onClose: 
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--color-cocoa)]/40"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/45"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Order your design"
+        aria-label="Pesan desain ini"
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-[28px] border-[1.5px] border-[var(--color-border-warm)] bg-[var(--color-paper)] p-6 md:p-8 shadow-[var(--shadow-sticker)]"
+        className="relative w-full max-w-3xl max-h-[92dvh] overflow-y-auto rounded-[24px] border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-7"
       >
         <button
           type="button"
-          aria-label="Close"
+          aria-label="Tutup jendela pesan"
           onClick={onClose}
-          className="absolute top-4 right-4 p-2 rounded-full text-[var(--color-cocoa-70)] hover:bg-[var(--color-cream)]"
+          className="absolute top-3.5 right-3.5 w-11 h-11 rounded-full bg-[var(--paper)] border border-[var(--line)] flex items-center justify-center text-[var(--ink)] hover:border-[var(--ink)]"
         >
-          <X className="w-5 h-5" />
+          <X className="w-4 h-4" aria-hidden="true" />
         </button>
 
         {added ? (
-          <div className="flex flex-col items-center text-center py-8">
-            <div className="w-20 h-20 bg-[var(--color-mint)] rounded-full flex items-center justify-center mb-5">
-              <CheckCircle2 className="w-10 h-10 text-[var(--color-mint-deep)]" />
+          <div className="flex flex-col items-center text-center py-6">
+            <div className="w-16 h-16 bg-[#DCEEE5] rounded-full flex items-center justify-center mb-4">
+              <CheckCircle2 className="w-8 h-8 text-[#1B4B36]" aria-hidden="true" />
             </div>
-            <h2 className="font-heading font-bold text-2xl text-[var(--color-cocoa)] mb-2">
-              Added to your cart 🍑
+            <h2 className="font-heading font-bold text-2xl text-[var(--ink)] mb-2">
+              Sudah masuk ke keranjang
             </h2>
-            <p className="text-[var(--color-cocoa-70)] mb-8">
-              {quantity}× {product.name} · {canvasConfig.sizeLabel} · {canvasConfig.shape}
+            <p className="text-sm text-[var(--mute)] mb-7">
+              {quantity}x {product.name} · {canvasConfig.sizeLabel} · {canvasConfig.shape}
             </p>
-            <div className="flex flex-col sm:flex-row gap-3">
-              <Button variant="secondary" onClick={onClose}>Keep designing</Button>
-              <Link href="/cart"><Button variant="primary">View cart &amp; checkout</Button></Link>
+            <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+              <Button variant="secondary" onClick={onClose}>
+                Lanjut Edit
+              </Button>
+              <Link href="/cart">
+                <Button variant="primary" className="w-full sm:w-auto">
+                  Lihat Keranjang
+                </Button>
+              </Link>
             </div>
           </div>
         ) : (
           <>
-            <h2 className="font-heading font-bold text-2xl text-[var(--color-cocoa)] mb-6">
-              Order your design
+            <h2 className="font-heading font-bold text-2xl text-[var(--ink)] mb-5 pr-10">
+              Siap Cetak Desainmu
             </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="flex flex-col items-center gap-3">
                 <div
-                  className="w-full max-w-[260px] aspect-square rounded-[20px] border-[1.5px] border-[var(--color-border-warm)] p-3 flex items-center justify-center"
+                  className="w-full max-w-[240px] aspect-square rounded-[18px] border border-[var(--line)] p-3 flex items-center justify-center"
                   style={{
                     backgroundImage:
-                      'conic-gradient(#f6ebe2 25%, #ffffff 0 50%, #f6ebe2 0 75%, #ffffff 0)',
+                      'conic-gradient(#EBE6DB 25%, #FBFAF6 0 50%, #EBE6DB 0 75%, #FBFAF6 0)',
                     backgroundSize: '20px 20px',
                   }}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={preview} alt="Your design preview" className="max-w-full max-h-full object-contain" />
+                  <img
+                    src={preview}
+                    alt="Pratinjau desain"
+                    className="max-w-full max-h-full object-contain"
+                  />
                 </div>
-                <p className="text-sm text-[var(--color-cocoa-70)] capitalize">
+                <p className="text-sm text-[var(--mute)] capitalize">
                   {canvasConfig.shape} · {canvasConfig.sizeLabel}
                 </p>
                 <button
                   type="button"
                   onClick={() => setShowSizePreview((v) => !v)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--color-cream)] border border-[var(--color-border-warm)] text-[var(--color-cocoa)] hover:border-[var(--color-peach-deep)] transition"
+                  className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-full text-xs font-semibold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--ink)] transition"
                 >
-                  <Ruler className="w-3.5 h-3.5 text-[var(--color-peach-deep)]" />
-                  {showSizePreview ? 'Sembunyikan Simulasi Ukuran' : `Lihat Simulasi Ukuran (${canvasConfig.sizeLabel})`}
+                  <Ruler className="w-3.5 h-3.5" aria-hidden="true" />
+                  {showSizePreview
+                    ? 'Tutup Perbandingan Ukuran'
+                    : `Cek Ukuran Asli (${canvasConfig.sizeLabel})`}
                 </button>
               </div>
 
-              <div className="flex flex-col gap-5">
+              <div className="flex flex-col gap-4">
                 {isEmpty && (
-                  <p className="text-sm rounded-[12px] bg-[var(--color-butter)] text-[var(--color-cocoa)] px-4 py-3">
-                    Your design is still empty. Add a photo, text, or shape first.
+                  <p className="text-xs sm:text-sm rounded-[12px] bg-[#FFE066] text-[#141414] px-4 py-3 font-medium">
+                    Kanvas masih kosong. Tambahkan foto, teks, atau bentuk dulu ya.
                   </p>
                 )}
 
                 <div>
-                  <label className="block text-sm font-semibold text-[var(--color-cocoa)] mb-2">Product</label>
-                  <select className={selectClass} value={productId} onChange={(e) => setProductId(e.target.value)}>
+                  <label
+                    htmlFor="order-modal-product"
+                    className="block text-xs sm:text-sm font-semibold text-[var(--ink)] mb-1.5"
+                  >
+                    Jenis Produk
+                  </label>
+                  <select
+                    id="order-modal-product"
+                    className={selectClass}
+                    value={productId}
+                    onChange={(e) => setProductId(e.target.value)}
+                  >
                     {mockProducts.map((p) => (
-                      <option key={p.id} value={p.id}>{p.name}</option>
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
                     ))}
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-[var(--color-cocoa)] mb-2">Finish</label>
+                  <label
+                    htmlFor="order-modal-finish"
+                    className="block text-xs sm:text-sm font-semibold text-[var(--ink)] mb-1.5"
+                  >
+                    Laminasi
+                  </label>
                   <select
+                    id="order-modal-finish"
                     className={`${selectClass} capitalize`}
                     value={finish}
                     onChange={(e) => setFinishChoice(e.target.value as ProductFinish)}
                   >
                     {product.finishes.map((f) => (
-                      <option key={f} value={f}>{f}</option>
+                      <option key={f} value={f}>
+                        {f}
+                      </option>
                     ))}
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-[var(--color-cocoa)] mb-2">Quantity</label>
-                  <div className="inline-flex items-center gap-3 bg-[var(--color-cream)] rounded-full p-1 border-[1.5px] border-[var(--color-border-warm)]">
+                  <span className="block text-xs sm:text-sm font-semibold text-[var(--ink)] mb-1.5">
+                    Jumlah
+                  </span>
+                  <div className="inline-flex items-center gap-2 bg-[var(--paper)] rounded-full p-1 border border-[var(--line)]">
                     <button
                       type="button"
-                      aria-label="Decrease quantity"
+                      aria-label="Kurangi jumlah"
                       onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                      className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-[var(--color-paper)]"
+                      className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-[var(--surface)]"
                     >
-                      <Minus className="w-4 h-4" />
+                      <Minus className="w-4 h-4" aria-hidden="true" />
                     </button>
                     <input
-                      aria-label="Quantity"
+                      aria-label="Jumlah pesanan"
                       inputMode="numeric"
                       value={quantity}
                       onChange={(e) => {
                         const n = parseInt(e.target.value.replace(/\D/g, ''), 10);
                         setQuantity(Number.isNaN(n) ? 1 : Math.min(999, Math.max(1, n)));
                       }}
-                      className="w-12 text-center bg-transparent font-semibold text-[var(--color-cocoa)] outline-none"
+                      className="w-12 text-center bg-transparent font-semibold text-[var(--ink)] outline-none"
                     />
                     <button
                       type="button"
-                      aria-label="Increase quantity"
+                      aria-label="Tambah jumlah"
                       onClick={() => setQuantity((q) => Math.min(999, q + 1))}
-                      className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-[var(--color-paper)]"
+                      className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-[var(--surface)]"
                     >
-                      <Plus className="w-4 h-4" />
+                      <Plus className="w-4 h-4" aria-hidden="true" />
                     </button>
                   </div>
                   {nextTier && (
-                    <p className="text-xs text-[var(--color-peach-deep)] font-semibold mt-2">
-                      Order {nextTier.minQty}+ and pay {formatPrice(nextTier.pricePerUnit)} each.
+                    <p className="text-xs text-[var(--mute)] mt-2">
+                      Pesan {nextTier.minQty}+ pcs jadi {formatPrice(nextTier.pricePerUnit)} per pcs.
                     </p>
                   )}
                 </div>
 
-                <div className="border-t-[1.5px] border-[var(--color-border-warm)] pt-4 flex justify-between items-end">
-                  <div className="text-sm text-[var(--color-cocoa-70)]">
-                    {formatPrice(unitPrice)} × {quantity}
+                <div className="border-t border-[var(--line)] pt-4 flex justify-between items-end">
+                  <div className="text-sm text-[var(--mute)]">
+                    {formatPrice(unitPrice)} x {quantity}
                   </div>
-                  <div className="font-heading font-bold text-2xl text-[var(--color-peach-deep)]">
+                  <div className="font-heading font-bold text-2xl text-[var(--ink)]">
                     {formatPrice(unitPrice * quantity)}
                   </div>
                 </div>
 
-                <div className="flex flex-col sm:flex-row gap-3">
-                  <Button variant="secondary" className="flex-1" disabled={isEmpty || !cartReady} onClick={handleAdd}>
-                    Add to cart
+                <div className="flex flex-col sm:flex-row gap-2.5">
+                  <Button
+                    variant="secondary"
+                    className="flex-1"
+                    disabled={isEmpty || !cartReady}
+                    onClick={handleAdd}
+                  >
+                    Masuk Keranjang
                   </Button>
-                  <Button variant="primary" className="flex-1" disabled={isEmpty || !cartReady} onClick={handleCheckout}>
-                    Checkout now
+                  <Button
+                    variant="primary"
+                    className="flex-1"
+                    disabled={isEmpty || !cartReady}
+                    onClick={handleCheckout}
+                  >
+                    Checkout Sekarang
                   </Button>
                 </div>
               </div>
             </div>
 
             {showSizePreview && (
-              <div className="mt-6 pt-6 border-t-[1.5px] border-[var(--color-border-warm)]">
+              <div className="mt-6 pt-6 border-t border-[var(--line)]">
                 <SizeGuideVisualizer
                   selectedSizeMm={parsedSizeMm}
                   selectedShape={canvasConfig.shape}
@@ -249,7 +299,7 @@ function OrderDialog({ snapshot, onClose }: { snapshot: OrderSnapshot; onClose: 
                   showPresetButtons={false}
                   showShapeControls={false}
                   compact
-                  initialScene="phone"
+                  initialScene="coin"
                 />
               </div>
             )}

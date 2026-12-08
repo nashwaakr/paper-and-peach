@@ -8,16 +8,22 @@ import { useHydrated } from '@/lib/useHydrated';
 import { formatPrice } from '@/lib/pricing';
 import { downscaleDataUrl } from '@/lib/image';
 import { PAYMENT_METHODS, type PaymentMethodId } from '@/lib/config';
-import { COURIERS, REGIONS, isCourierAvailable } from '@/lib/shipping';
+import {
+  COURIERS,
+  REGIONS,
+  getCityPostalHint,
+  isCourierAvailable,
+  validateIndonesianPostalCode,
+} from '@/lib/shipping';
 import { buildWhatsAppLink } from '@/lib/whatsapp';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 
 type CheckoutStep = 'address' | 'shipping' | 'payment' | 'confirmation';
-const STEPS: { id: CheckoutStep; label: string }[] = [
-  { id: 'address', label: 'Data Diri & Alamat' },
-  { id: 'shipping', label: 'Pengiriman' },
-  { id: 'payment', label: 'Pembayaran' },
+const STEPS: { id: CheckoutStep; label: string; shortLabel: string }[] = [
+  { id: 'address', label: 'Alamat', shortLabel: 'Alamat' },
+  { id: 'shipping', label: 'Pengiriman', shortLabel: 'Kirim' },
+  { id: 'payment', label: 'Pembayaran', shortLabel: 'Bayar' },
 ];
 
 interface FormState {
@@ -32,17 +38,22 @@ interface FormState {
 }
 
 const selectClass =
-  'w-full px-4 py-3 bg-[var(--color-paper)] text-[var(--color-cocoa)] border-[1.5px] border-[var(--color-border-warm)] rounded-[16px] focus:outline-none focus:border-[var(--color-peach-deep)]';
+  'w-full min-h-[44px] px-4 py-2.5 bg-[var(--surface)] text-[var(--ink)] border border-[var(--line)] rounded-[14px] text-sm focus:outline-none focus:border-[var(--ink)]';
 
-function validate(f: FormState) {
+function validateForm(f: FormState) {
   const errors: Partial<Record<keyof FormState, string>> = {};
-  if (f.name.trim().length < 2) errors.name = 'Masukkan nama lengkap kamu.';
-  if (!/^(\+62|62|0)8\d{7,12}$/.test(f.phone.replace(/[\s-]/g, '')))
-    errors.phone = 'Gunakan nomor WhatsApp Indonesia yang valid, mis. 0812xxxxxxx.';
-  if (f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim()))
-    errors.email = 'Format email tidak valid.';
-  if (f.address.trim().length < 10) errors.address = 'Masukkan alamat lengkap pengiriman.';
-  if (!/^\d{5}$/.test(f.postalCode.trim())) errors.postalCode = 'Kode pos harus 5 digit angka.';
+  if (f.name.trim().length < 2) errors.name = 'Tulis nama lengkapmu dulu.';
+  if (!/^(\+62|62|0)8\d{7,12}$/.test(f.phone.replace(/[\s-]/g, ''))) {
+    errors.phone = 'Isi nomor WhatsApp yang aktif, mis. 0812xxxxxxx.';
+  }
+  if (f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) {
+    errors.email = 'Format email belum pas.';
+  }
+  if (f.address.trim().length < 10) {
+    errors.address = 'Tulis alamat lengkap (jalan, nomor rumah, RT/RW, atau patokan).';
+  }
+  const postalErr = validateIndonesianPostalCode(f.postalCode, f.province, f.city);
+  if (postalErr) errors.postalCode = postalErr;
   return errors;
 }
 
@@ -71,7 +82,6 @@ export default function CheckoutPage() {
   const [order, setOrder] = useState<Order | null>(null);
   const [orderedItems, setOrderedItems] = useState<CartItem[]>([]);
 
-  // Kalau kota diganti dan kurir terpilih tidak tersedia lagi, anggap belum memilih.
   const courier = COURIERS.find((c) => c.id === courierId && isCourierAvailable(c, form.city));
   const paymentOptions = PAYMENT_METHODS.filter((m) => m.id !== 'cod' || courier?.id === 'cod-upn');
   const activePayment = paymentOptions.some((m) => m.id === paymentMethod)
@@ -82,12 +92,28 @@ export default function CheckoutPage() {
   const total = subtotal + shippingCost;
 
   const setField = (key: keyof FormState, value: string) => {
-    setForm((f) => ({ ...f, [key]: value }));
-    if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
+    setForm((prev) => {
+      const next = { ...prev, [key]: value };
+      if (key === 'postalCode' || key === 'city') {
+        const postalErr =
+          next.postalCode.trim().length > 0
+            ? validateIndonesianPostalCode(next.postalCode, next.province, next.city)
+            : null;
+        setErrors((e) => ({ ...e, postalCode: postalErr ?? undefined }));
+      } else if (errors[key]) {
+        setErrors((e) => ({ ...e, [key]: undefined }));
+      }
+      return next;
+    });
   };
 
+  const livePostalError =
+    form.postalCode.trim().length === 5
+      ? validateIndonesianPostalCode(form.postalCode, form.province, form.city)
+      : null;
+
   const goShipping = () => {
-    const found = validate(form);
+    const found = validateForm(form);
     setErrors(found);
     if (Object.keys(found).length === 0) setStep('shipping');
   };
@@ -140,7 +166,7 @@ export default function CheckoutPage() {
 
       const data = (await response.json()) as { order?: Order; error?: string };
       if (!response.ok || !data.order) {
-        setPlaceError(data.error ?? 'Gagal membuat pesanan. Silakan coba lagi.');
+        setPlaceError(data.error ?? 'Pesanan belum berhasil masuk. Coba kirim ulang.');
         return;
       }
 
@@ -150,96 +176,98 @@ export default function CheckoutPage() {
       clearCart();
       setStep('confirmation');
     } catch {
-      setPlaceError('Tidak dapat terhubung ke server. Periksa koneksi internetmu lalu coba lagi.');
+      setPlaceError('Koneksi terputus. Cek internetmu lalu coba lagi.');
     } finally {
       setPlacing(false);
     }
   };
 
-  // ── Konfirmasi ────────────────────────────────────────────────────────────
+  // Konfirmasi Pesanan
   if (step === 'confirmation' && order) {
     const method = PAYMENT_METHODS.find((m) => m.id === order.paymentMethod);
     const waLink = buildWhatsAppLink(order);
+
     return (
-      <div className="max-w-2xl mx-auto px-4 py-12 flex flex-col items-center text-center">
-        <div className="w-24 h-24 bg-[var(--color-mint)] rounded-full flex items-center justify-center mb-6 shadow-[var(--shadow-sticker)]">
-          <CheckCircle2 className="w-12 h-12 text-[var(--color-mint-deep)]" />
+      <div className="w-full max-w-2xl mx-auto px-4 py-8 sm:py-12 flex flex-col items-center text-center">
+        <div className="w-16 h-16 bg-[#DCEEE5] rounded-full flex items-center justify-center mb-5 border border-[var(--line)]">
+          <CheckCircle2 className="w-8 h-8 text-[#1B4B36]" aria-hidden="true" />
         </div>
-        <h1 className="text-3xl font-heading font-bold text-[var(--color-cocoa)] mb-3">
-          Yay! Pesananmu sudah masuk ke admin.
+        <h1 className="text-2xl sm:text-3xl font-heading font-bold text-[var(--ink)] tracking-[-0.04em] mb-2">
+          Pesananmu sudah masuk ke admin.
         </h1>
-        <p className="text-[var(--color-cocoa-70)] mb-1">
-          Order <strong>#{order.id}</strong> · {ORDER_STATUS_LABEL[order.status]}
+        <p className="text-sm text-[var(--mute)] mb-1">
+          Order <strong className="font-mono text-[var(--ink)]">#{order.id}</strong> ·{' '}
+          {ORDER_STATUS_LABEL[order.status]}
         </p>
-        <p className="text-xs text-[var(--color-cocoa-70)] mb-4">
-          Simpan nomor pesanan ini untuk melacak status pesananmu kapan saja tanpa perlu login.
+        <p className="text-xs text-[var(--mute)] max-w-md mb-4">
+          Catat nomor pesanan ini supaya kamu bisa cek statusnya kapan saja tanpa login.
         </p>
-        <p className="font-heading font-bold text-2xl text-[var(--color-peach-deep)] mb-8">
+        <p className="font-heading font-bold text-3xl text-[var(--ink)] tracking-[-0.04em] mb-6">
           {formatPrice(order.total)}
         </p>
 
-        <div className="w-full text-left bg-[var(--color-paper)] p-6 rounded-[24px] border-[1.5px] border-[var(--color-border-warm)] mb-6">
-          <h2 className="font-heading font-bold text-lg text-[var(--color-cocoa)] mb-3">Langkah Pembayaran</h2>
+        {/* Langkah Pembayaran */}
+        <div className="w-full text-left bg-[var(--surface)] p-5 sm:p-6 rounded-[20px] border border-[var(--line)] mb-5">
+          <h2 className="font-heading font-bold text-lg text-[var(--ink)] mb-3">
+            Langkah Selanjutnya
+          </h2>
           {order.paymentMethod === 'cod' ? (
-            <ol className="list-decimal list-inside text-sm text-[var(--color-cocoa-70)] flex flex-col gap-2">
-              <li>Kirim pesan konfirmasi ke admin lewat WhatsApp (tombol di bawah).</li>
-              <li>Diskusikan titik temu &amp; waktu COD bersama admin.</li>
-              <li>Bayar {formatPrice(order.total)} secara tunai saat pesanan diserahkan.</li>
+            <ol className="list-decimal list-inside text-sm text-[var(--mute)] flex flex-col gap-2 leading-relaxed">
+              <li>Klik tombol WhatsApp di bawah untuk kirim detail pesanan ke admin.</li>
+              <li>Tentukan titik temu dan jam COD bareng admin.</li>
+              <li>Bayar {formatPrice(order.total)} tunai saat pesanan diterima.</li>
             </ol>
           ) : (
-            <ol className="list-decimal list-inside text-sm text-[var(--color-cocoa-70)] flex flex-col gap-2">
-              <li>Pesanan dan file desainmu sudah otomatis masuk ke sistem admin kami.</li>
-              <li>Kirim konfirmasi ke admin lewat WhatsApp (tombol di bawah) untuk mendapatkan detail {method?.label ?? 'pembayaran'} sebesar {formatPrice(order.total)}.</li>
-              <li>Lakukan pembayaran lalu kirim bukti transfer di chat WhatsApp tersebut.</li>
-              <li>Kami langsung mulai produksi setelah pembayaran terkonfirmasi.</li>
+            <ol className="list-decimal list-inside text-sm text-[var(--mute)] flex flex-col gap-2 leading-relaxed">
+              <li>Klik tombol WhatsApp di bawah untuk konfirmasi pesanan ke admin.</li>
+              <li>
+                Admin akan membalas detail {method?.label ?? 'pembayaran'} dan ongkir final (total perkiraan{' '}
+                {formatPrice(order.total)}).
+              </li>
+              <li>Transfer lalu kirim bukti bayar di chat WhatsApp itu.</li>
+              <li>Pesanan langsung masuk antrean cetak setelah pembayaran terkonfirmasi.</li>
             </ol>
           )}
-          {order.shippingName.startsWith('Gojek/Grab') && (
-            <p className="text-sm text-[var(--color-cocoa-70)] mt-3">
-              Admin akan mengabari via WhatsApp saat pesanan siap diambil dengan Gojek/Grab.
+          {order.shippingName.toLowerCase().includes('gojek') && (
+            <p className="text-xs text-[var(--mute)] mt-3 pt-3 border-t border-[var(--line)]">
+              Admin akan chat lewat WhatsApp kalau pesananmu sudah siap diambil ojol.
             </p>
-          )}
-
-          {waLink ? (
-            <a href={waLink} target="_blank" rel="noopener noreferrer" className="block mt-5">
-              <Button variant="primary" className="w-full gap-2">
-                <MessageCircle className="w-5 h-5" /> Konfirmasi via WhatsApp
-              </Button>
-            </a>
-          ) : (
-            process.env.NODE_ENV !== 'production' && (
-              <p className="text-xs text-[var(--color-berry)] mt-4">
-                Dev note: set NEXT_PUBLIC_WA_NUMBER in .env.local to enable the WhatsApp button.
-              </p>
-            )
           )}
         </div>
 
+        {/* File Desain */}
         {order.items.length > 0 && (
-          <div className="w-full text-left bg-[var(--color-paper)] p-6 rounded-[24px] border-[1.5px] border-[var(--color-border-warm)] mb-8">
-            <h2 className="font-heading font-bold text-lg text-[var(--color-cocoa)] mb-1">File Desain Kamu</h2>
-            <p className="text-sm text-[var(--color-cocoa-70)] mb-4">
-              File desainmu sudah tersimpan otomatis di sistem admin. Kamu juga bisa mengunduh salinannya di bawah ini.
+          <div className="w-full text-left bg-[var(--surface)] p-5 sm:p-6 rounded-[20px] border border-[var(--line)] mb-6">
+            <h2 className="font-heading font-bold text-base text-[var(--ink)] mb-1">
+              File Desain Pesanan
+            </h2>
+            <p className="text-xs text-[var(--mute)] mb-3.5">
+              File desainmu sudah otomatis masuk ke sistem admin. Kamu juga bisa simpan salinannya di HP.
             </p>
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-2.5">
               {order.items.map((it, idx) => {
                 const downloadHref = it.designFileUrl
                   ? `${it.designFileUrl}?download=1`
                   : orderedItems[idx]?.designImageUrl ?? it.thumbnail;
-                const previewSrc = it.designFileUrl ?? orderedItems[idx]?.designImageUrl ?? it.thumbnail;
+                const previewSrc =
+                  it.designFileUrl ?? orderedItems[idx]?.designImageUrl ?? it.thumbnail;
                 return (
                   <a
                     key={it.id}
                     href={downloadHref}
                     download={`${order.id}-design-${idx + 1}.png`}
-                    className="flex items-center gap-3 p-3 rounded-[16px] border-[1.5px] border-[var(--color-border-warm)] bg-[var(--color-cream)] hover:border-[var(--color-peach-deep)] transition"
+                    className="flex items-center gap-3 p-3 min-h-[56px] rounded-[14px] border border-[var(--line)] bg-[var(--paper)] hover:border-[var(--ink)] transition-colors"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={previewSrc} alt="" className="w-12 h-12 object-contain" />
-                    <span className="flex-1 text-sm font-semibold text-[var(--color-cocoa)]">
-                      {it.productName} · {it.size} · ×{it.quantity}
+                    <img
+                      src={previewSrc}
+                      alt={it.productName}
+                      className="w-11 h-11 object-contain rounded-[8px] bg-white border border-[var(--line)] shrink-0"
+                    />
+                    <span className="flex-1 min-w-0 text-xs sm:text-sm font-semibold text-[var(--ink)] truncate">
+                      {it.productName} · {it.size} · x{it.quantity}
                     </span>
-                    <Download className="w-5 h-5 text-[var(--color-peach-deep)]" />
+                    <Download className="w-4 h-4 text-[var(--ink)] shrink-0" aria-hidden="true" />
                   </a>
                 );
               })}
@@ -247,28 +275,50 @@ export default function CheckoutPage() {
           </div>
         )}
 
-        <div className="flex flex-wrap justify-center gap-3">
-          <Link href={`/account?orderId=${encodeURIComponent(order.id)}`}>
-            <Button variant="primary" className="gap-2">
-              <Search className="w-4 h-4" /> Lacak Pesanan
-            </Button>
-          </Link>
-          <Link href="/shop">
-            <Button variant="secondary">Belanja Lagi</Button>
-          </Link>
+        {/* Tombol Utama WhatsApp tepat di atas Lacak Pesanan & Belanja Lagi */}
+        <div className="w-full flex flex-col gap-3">
+          <a
+            href={waLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full min-h-[52px] px-6 rounded-full bg-[#1B4B36] text-white font-semibold text-sm sm:text-base inline-flex items-center justify-center gap-2.5 hover:bg-[#143A29] transition-colors"
+          >
+            <MessageCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <span>Konfirmasi ke Admin via WhatsApp</span>
+          </a>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <Link href={`/account?orderId=${encodeURIComponent(order.id)}`} className="w-full">
+              <Button variant="primary" className="w-full gap-2">
+                <Search className="w-4 h-4" aria-hidden="true" />
+                Lacak Pesanan
+              </Button>
+            </Link>
+            <Link href="/shop" className="w-full">
+              <Button variant="secondary" className="w-full">
+                Belanja Lagi
+              </Button>
+            </Link>
+          </div>
         </div>
       </div>
     );
   }
 
-  // ── Keranjang kosong ──────────────────────────────────────────────────────
+  // Keranjang kosong
   if (cartReady && items.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] px-4 text-center">
-        <ShoppingBag className="w-12 h-12 text-[var(--color-peach-deep)] mb-4" />
-        <h1 className="text-3xl font-heading font-bold text-[var(--color-cocoa)] mb-3">Belum ada item untuk di-checkout</h1>
-        <p className="text-[var(--color-cocoa-70)] mb-8">Desain stiker atau pin dulu, lalu kembali ke sini untuk memesan.</p>
-        <Link href="/shop"><Button variant="primary">Mulai Mendesain</Button></Link>
+        <ShoppingBag className="w-10 h-10 text-[var(--ink)] mb-4" aria-hidden="true" />
+        <h1 className="text-2xl sm:text-3xl font-heading font-bold text-[var(--ink)] mb-2">
+          Keranjang masih kosong
+        </h1>
+        <p className="text-sm text-[var(--mute)] mb-6 max-w-sm">
+          Pilih desain atau buat stiker dan pin dulu, baru lanjut ke checkout.
+        </p>
+        <Link href="/shop">
+          <Button variant="primary">Lihat Katalog</Button>
+        </Link>
       </div>
     );
   }
@@ -278,55 +328,60 @@ export default function CheckoutPage() {
   const activeStepIndex = STEPS.findIndex((s) => s.id === step);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
-        <div>
-          <h1 className="text-4xl font-heading font-bold text-[var(--color-cocoa)]">Checkout</h1>
-          <p className="text-sm text-[var(--color-cocoa-70)] mt-1">
-            Tanpa perlu daftar akun atau login, cukup isi data dirimu untuk langsung memesan.
-          </p>
-        </div>
+    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 min-w-0">
+      <div className="mb-7">
+        <h1 className="text-3xl sm:text-4xl font-heading font-bold text-[var(--ink)] tracking-[-0.04em]">
+          Checkout
+        </h1>
+        <p className="text-sm text-[var(--mute)] mt-1.5">
+          Tidak perlu bikin akun. Isi alamat pengirimanmu di bawah ini.
+        </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
-        <div className="lg:col-span-2">
-          {/* Progress Steps */}
-          <div className="flex items-center justify-between mb-8 relative">
-            <div className="absolute top-1/2 left-0 right-0 h-1 bg-[var(--color-border-warm)] -z-10 -translate-y-1/2" />
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-10">
+        <div className="lg:col-span-2 min-w-0">
+          {/* Stepper 3 Langkah */}
+          <div className="grid grid-cols-3 gap-2 mb-6">
             {STEPS.map((s, i) => {
               const isActive = step === s.id;
               const isPast = activeStepIndex > i;
               return (
-                <div key={s.id} className="flex flex-col items-center bg-[var(--color-cream)] px-2">
-                  <div className={`w-10 h-10 rounded-full flex items-center justify-center border-2 mb-2 ${
-                    isActive ? 'border-[var(--color-peach-deep)] bg-[var(--color-peach)] text-[var(--color-cocoa)]' :
-                    isPast ? 'border-[var(--color-mint-deep)] bg-[var(--color-mint)] text-[var(--color-mint-deep)]' :
-                    'border-[var(--color-border-warm)] bg-[var(--color-paper)] text-[var(--color-cocoa-70)]'
-                  }`}>
-                    {isPast ? <CheckCircle2 className="w-5 h-5" /> : i + 1}
-                  </div>
-                  <span className={`text-sm font-semibold ${isActive ? 'text-[var(--color-cocoa)]' : 'text-[var(--color-cocoa-70)]'}`}>
-                    {s.label}
+                <div
+                  key={s.id}
+                  className={`flex items-center gap-2 px-3 py-2.5 rounded-[14px] border text-xs sm:text-sm font-semibold ${
+                    isActive
+                      ? 'bg-[#FFE066] border-[#141414] text-[#141414]'
+                      : isPast
+                        ? 'bg-[#DCEEE5] border-[#141414]/20 text-[#141414]'
+                        : 'bg-[var(--surface)] border-[var(--line)] text-[var(--mute)]'
+                  }`}
+                >
+                  <span className="w-6 h-6 rounded-full bg-[#141414] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                    {isPast ? <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> : i + 1}
                   </span>
+                  <span className="truncate">{s.label}</span>
                 </div>
               );
             })}
           </div>
 
-          <div className="bg-[var(--color-paper)] p-8 rounded-[24px] border-[1.5px] border-[var(--color-border-warm)]">
+          <div className="bg-[var(--surface)] p-5 sm:p-7 rounded-[22px] border border-[var(--line)]">
             {step === 'address' && (
-              <div className="flex flex-col gap-6 animate-in fade-in">
+              <div className="flex flex-col gap-5">
                 <div>
-                  <h2 className="font-heading font-bold text-xl text-[var(--color-cocoa)]">Data Pembeli &amp; Alamat Pengiriman</h2>
-                  <p className="text-sm text-[var(--color-cocoa-70)] mt-1">
-                    Isi data dirimu dengan benar agar admin bisa menghubungi &amp; mengirim pesananmu.
+                  <h2 className="font-heading font-bold text-xl text-[var(--ink)]">
+                    Data Pembeli &amp; Alamat
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[var(--mute)] mt-1">
+                    Pastikan nomor WhatsApp aktif supaya admin bisa konfirmasi pesananmu.
                   </p>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Input
                     label="Nama Lengkap"
                     placeholder="Budi Santoso"
-                    className="md:col-span-2"
+                    className="sm:col-span-2"
                     autoComplete="name"
                     value={form.name}
                     onChange={(e) => setField('name', e.target.value)}
@@ -334,7 +389,7 @@ export default function CheckoutPage() {
                   />
                   <Input
                     label="Nomor WhatsApp"
-                    placeholder="0812..."
+                    placeholder="0812xxxxxxxx"
                     inputMode="tel"
                     autoComplete="tel"
                     value={form.phone}
@@ -343,7 +398,7 @@ export default function CheckoutPage() {
                   />
                   <Input
                     label="Email (opsional)"
-                    placeholder="budi@email.com"
+                    placeholder="nama@email.com"
                     type="email"
                     autoComplete="email"
                     value={form.email}
@@ -352,96 +407,196 @@ export default function CheckoutPage() {
                   />
                   <Input
                     label="Alamat Lengkap"
-                    placeholder="Jl. Mawar No. 123, RT/RW, Kelurahan, Kecamatan"
-                    className="md:col-span-2"
+                    placeholder="Jl. Mawar No. 12, RT/RW, Kelurahan, Kecamatan"
+                    className="sm:col-span-2"
                     autoComplete="street-address"
                     value={form.address}
                     onChange={(e) => setField('address', e.target.value)}
                     error={errors.address}
                   />
 
-                  <div className="flex flex-col gap-1 w-full">
-                    <label className="text-sm font-semibold text-[var(--color-cocoa)]">Provinsi</label>
+                  <div className="flex flex-col gap-1.5 w-full">
+                    <label
+                      htmlFor="checkout-province"
+                      className="text-xs sm:text-sm font-semibold text-[var(--ink)]"
+                    >
+                      Provinsi
+                    </label>
                     <select
+                      id="checkout-province"
                       className={selectClass}
                       value={form.province}
                       onChange={(e) => {
                         const province = e.target.value;
-                        setForm((f) => ({ ...f, province, city: REGIONS[province][0] }));
+                        const nextCity = REGIONS[province][0];
+                        setForm((f) => ({ ...f, province, city: nextCity }));
+                        if (form.postalCode.trim()) {
+                          const err = validateIndonesianPostalCode(
+                            form.postalCode,
+                            province,
+                            nextCity
+                          );
+                          setErrors((er) => ({ ...er, postalCode: err ?? undefined }));
+                        }
                       }}
                     >
-                      {Object.keys(REGIONS).map((p) => <option key={p}>{p}</option>)}
+                      {Object.keys(REGIONS).map((p) => (
+                        <option key={p} value={p}>
+                          {p}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
-                  <div className="flex flex-col gap-1 w-full">
-                    <label className="text-sm font-semibold text-[var(--color-cocoa)]">Kota / Kabupaten</label>
-                    <select className={selectClass} value={form.city} onChange={(e) => setField('city', e.target.value)}>
-                      {REGIONS[form.province].map((c) => <option key={c}>{c}</option>)}
+                  <div className="flex flex-col gap-1.5 w-full">
+                    <label
+                      htmlFor="checkout-city"
+                      className="text-xs sm:text-sm font-semibold text-[var(--ink)]"
+                    >
+                      Kota / Kabupaten
+                    </label>
+                    <select
+                      id="checkout-city"
+                      className={selectClass}
+                      value={form.city}
+                      onChange={(e) => setField('city', e.target.value)}
+                    >
+                      {REGIONS[form.province].map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
+                  <div className="flex flex-col gap-1">
+                    <Input
+                      label="Kode Pos (5 digit)"
+                      placeholder={form.city === 'Surabaya' ? '60294' : '12190'}
+                      inputMode="numeric"
+                      maxLength={5}
+                      autoComplete="postal-code"
+                      value={form.postalCode}
+                      onChange={(e) =>
+                        setField('postalCode', e.target.value.replace(/\D/g, '').slice(0, 5))
+                      }
+                      error={errors.postalCode ?? livePostalError ?? undefined}
+                    />
+                    {!(errors.postalCode ?? livePostalError) && (
+                      <p className="text-[11px] text-[var(--mute)] px-1">
+                        {getCityPostalHint(form.city)}
+                      </p>
+                    )}
+                  </div>
+
                   <Input
-                    label="Kode Pos"
-                    placeholder="60111"
-                    inputMode="numeric"
-                    maxLength={5}
-                    autoComplete="postal-code"
-                    value={form.postalCode}
-                    onChange={(e) => setField('postalCode', e.target.value.replace(/\D/g, ''))}
-                    error={errors.postalCode}
-                  />
-                  <Input
-                    label="Catatan untuk penjual (opsional)"
-                    placeholder="Mis. minta stiker dipotong rapi"
+                    label="Catatan untuk admin (opsional)"
+                    placeholder="Mis. potong stiker rapi"
                     value={form.note}
                     onChange={(e) => setField('note', e.target.value)}
                   />
                 </div>
-                <Button variant="primary" className="mt-4 w-full md:w-auto self-end" onClick={goShipping}>
+
+                <Button
+                  variant="primary"
+                  className="mt-2 w-full sm:w-auto sm:self-end"
+                  onClick={goShipping}
+                  disabled={Boolean(livePostalError)}
+                >
                   Lanjut ke Pengiriman
                 </Button>
               </div>
             )}
 
             {step === 'shipping' && (
-              <div className="flex flex-col gap-6 animate-in fade-in">
-                <h2 className="font-heading font-bold text-xl text-[var(--color-cocoa)]">Metode Pengiriman</h2>
-                <p className="text-sm text-[var(--color-cocoa-70)]">Tarif ekspedisi adalah perkiraan. Ongkir final dikonfirmasi admin.</p>
+              <div className="flex flex-col gap-5">
+                <div>
+                  <h2 className="font-heading font-bold text-xl text-[var(--ink)]">
+                    Pilih Pengiriman
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[var(--mute)] mt-1">
+                    Status tarif tiap kurir tertulis di kanan atas kartu. Untuk ekspedisi reguler, ongkir final dikonfirmasi admin sebelum kamu transfer.
+                  </p>
+                </div>
 
-                <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-3">
                   {COURIERS.map((c) => {
                     const available = isCourierAvailable(c, form.city);
+                    const selected = courier?.id === c.id;
                     return (
-                      <label key={c.id} className={`flex items-center justify-between gap-4 p-4 rounded-[16px] border-[1.5px] transition-colors ${
-                        !available ? 'opacity-50 cursor-not-allowed border-[var(--color-border-warm)] bg-[var(--color-cream)]' :
-                        courier?.id === c.id ? 'cursor-pointer border-[var(--color-peach-deep)] bg-[var(--color-peach-soft)]' : 'cursor-pointer border-[var(--color-border-warm)] bg-[var(--color-cream)] hover:border-[var(--color-peach)]'
-                      }`}>
-                        <div className="flex items-center gap-4">
-                          <input type="radio" name="shipping" disabled={!available} checked={courier?.id === c.id} onChange={() => setCourierId(c.id)}
-                            className="w-5 h-5 accent-[var(--color-peach-deep)]" />
-                          <div>
-                            <p className="font-semibold text-[var(--color-cocoa)]">{c.name}</p>
-                            <p className="text-sm text-[var(--color-cocoa-70)]">Estimasi: {c.time}</p>
-                            {c.note && <p className="text-xs text-[var(--color-cocoa-70)] mt-1">{c.note}</p>}
-                            {!available && (
-                              <p className="text-xs text-[var(--color-berry)] mt-1">
-                                Hanya tersedia untuk kota {c.onlyCity}. Ubah kota di langkah alamat.
+                      <label
+                        key={c.id}
+                        className={`flex flex-col gap-2.5 p-4 rounded-[16px] border transition-colors ${
+                          !available
+                            ? 'opacity-50 cursor-not-allowed border-[var(--line)] bg-[var(--paper)]'
+                            : selected
+                              ? 'cursor-pointer border-[#141414] bg-[#FFE066]/35'
+                              : 'cursor-pointer border-[var(--line)] bg-[var(--paper)] hover:border-[#141414]'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-start gap-3 min-w-0">
+                            <input
+                              type="radio"
+                              name="shipping"
+                              disabled={!available}
+                              checked={selected}
+                              onChange={() => setCourierId(c.id)}
+                              className="w-5 h-5 mt-0.5 accent-[#141414] shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <p className="font-semibold text-sm sm:text-base text-[var(--ink)] leading-snug">
+                                {c.name}
                               </p>
-                            )}
+                              <p className="text-xs text-[var(--mute)] mt-0.5">{c.time}</p>
+                            </div>
+                          </div>
+
+                          <div className="text-right shrink-0">
+                            <p className="font-heading font-bold text-sm sm:text-base text-[var(--ink)]">
+                              {c.priceLabel ?? formatPrice(c.price)}
+                            </p>
+                            <span
+                              className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                c.rateType === 'fixed'
+                                  ? 'bg-[#DCEEE5] text-[#141414]'
+                                  : c.rateType === 'driver_direct'
+                                    ? 'bg-[var(--surface)] border border-[var(--line)] text-[var(--ink)]'
+                                    : 'bg-[#FFE066] text-[#141414]'
+                              }`}
+                            >
+                              {c.rateBadge}
+                            </span>
                           </div>
                         </div>
-                        <span className="font-semibold text-[var(--color-cocoa)] text-right shrink-0">
-                          {c.priceLabel ?? formatPrice(c.price)}
-                        </span>
+
+                        {c.note && (
+                          <p className="text-xs text-[var(--mute)] pl-8 leading-relaxed">{c.note}</p>
+                        )}
+                        {!available && (
+                          <p className="text-xs font-medium text-[#B91C1C] pl-8">
+                            Khusus kota {c.onlyCity}. Ubah kota di langkah Alamat jika ingin COD.
+                          </p>
+                        )}
                       </label>
                     );
                   })}
                 </div>
 
-                <div className="flex justify-between mt-4">
-                  <Button variant="secondary" onClick={() => setStep('address')}>Kembali</Button>
-                  <Button variant="primary" onClick={() => setStep('payment')} disabled={!courier}>
+                <div className="flex flex-col-reverse sm:flex-row sm:justify-between gap-2.5 pt-2">
+                  <Button
+                    variant="secondary"
+                    className="w-full sm:w-auto"
+                    onClick={() => setStep('address')}
+                  >
+                    Kembali
+                  </Button>
+                  <Button
+                    variant="primary"
+                    className="w-full sm:w-auto"
+                    onClick={() => setStep('payment')}
+                    disabled={!courier}
+                  >
                     Lanjut ke Pembayaran
                   </Button>
                 </div>
@@ -449,37 +604,72 @@ export default function CheckoutPage() {
             )}
 
             {step === 'payment' && (
-              <div className="flex flex-col gap-6 animate-in fade-in">
-                <h2 className="font-heading font-bold text-xl text-[var(--color-cocoa)]">Metode Pembayaran</h2>
-
-                <div className="flex flex-col gap-4">
-                  {paymentOptions.map((m) => (
-                    <label key={m.id} className={`flex items-start gap-4 p-4 rounded-[16px] border-[1.5px] cursor-pointer transition-colors ${
-                      activePayment === m.id ? 'border-[var(--color-peach-deep)] bg-[var(--color-peach-soft)]' : 'border-[var(--color-border-warm)] bg-[var(--color-cream)] hover:border-[var(--color-peach)]'
-                    }`}>
-                      <input type="radio" name="payment" checked={activePayment === m.id} onChange={() => setPaymentMethod(m.id)}
-                        className="w-5 h-5 mt-0.5 accent-[var(--color-peach-deep)]" />
-                      <div>
-                        <p className="font-semibold text-[var(--color-cocoa)]">{m.label}</p>
-                        <p className="text-sm text-[var(--color-cocoa-70)]">{m.description}</p>
-                      </div>
-                    </label>
-                  ))}
+              <div className="flex flex-col gap-5">
+                <div>
+                  <h2 className="font-heading font-bold text-xl text-[var(--ink)]">
+                    Metode Pembayaran
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[var(--mute)] mt-1">
+                    Pembayaran dilakukan setelah pesanan masuk dan dikonfirmasi admin lewat WhatsApp.
+                  </p>
                 </div>
 
-                <p className="text-sm text-[var(--color-cocoa-70)]">
-                  Pembayaran dilakukan setelah pesanan dibuat. Pesananmu akan langsung masuk ke dashboard admin kami.
-                </p>
+                <div className="flex flex-col gap-3">
+                  {paymentOptions.map((m) => {
+                    const selected = activePayment === m.id;
+                    return (
+                      <label
+                        key={m.id}
+                        className={`flex items-start gap-3.5 p-4 min-h-[60px] rounded-[16px] border cursor-pointer transition-colors ${
+                          selected
+                            ? 'border-[#141414] bg-[#FFE066]/35'
+                            : 'border-[var(--line)] bg-[var(--paper)] hover:border-[#141414]'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="payment"
+                          checked={selected}
+                          onChange={() => setPaymentMethod(m.id)}
+                          className="w-5 h-5 mt-0.5 accent-[#141414] shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="font-semibold text-sm sm:text-base text-[var(--ink)]">
+                            {m.label}
+                          </p>
+                          <p className="text-xs sm:text-sm text-[var(--mute)] mt-0.5 leading-relaxed">
+                            {m.description}
+                          </p>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+
                 {placeError && (
-                  <p className="text-sm text-[var(--color-berry)] bg-[var(--color-blush)]/40 px-4 py-3 rounded-[12px]">
+                  <p
+                    role="alert"
+                    className="text-xs sm:text-sm font-medium text-[#141414] bg-[#F3DCDC] border border-[#141414]/20 px-4 py-3 rounded-[12px]"
+                  >
                     {placeError}
                   </p>
                 )}
 
-                <div className="flex justify-between mt-4">
-                  <Button variant="secondary" onClick={() => setStep('shipping')}>Kembali</Button>
-                  <Button variant="primary" onClick={placeOrder} disabled={placing || !ordersReady}>
-                    {placing ? 'Mengirim pesanan…' : `Buat Pesanan · ${formatPrice(total)}`}
+                <div className="flex flex-col-reverse sm:flex-row sm:justify-between gap-2.5 pt-2">
+                  <Button
+                    variant="secondary"
+                    className="w-full sm:w-auto"
+                    onClick={() => setStep('shipping')}
+                  >
+                    Kembali
+                  </Button>
+                  <Button
+                    variant="primary"
+                    className="w-full sm:w-auto"
+                    onClick={placeOrder}
+                    disabled={placing || !ordersReady}
+                  >
+                    {placing ? 'Mengirim pesanan...' : `Buat Pesanan · ${formatPrice(total)}`}
                   </Button>
                 </div>
               </div>
@@ -487,35 +677,62 @@ export default function CheckoutPage() {
           </div>
         </div>
 
-        <div className="lg:col-span-1">
-          <div className="bg-[var(--color-paper)] p-6 rounded-[24px] border-[1.5px] border-[var(--color-border-warm)] sticky top-6">
-            <h2 className="font-heading font-bold text-xl text-[var(--color-cocoa)] mb-6">Ringkasan Pesanan</h2>
+        {/* Ringkasan Pesanan */}
+        <div className="lg:col-span-1 min-w-0">
+          <div className="bg-[var(--surface)] p-5 sm:p-6 rounded-[22px] border border-[var(--line)] lg:sticky lg:top-20">
+            <h2 className="font-heading font-bold text-lg text-[var(--ink)] mb-5">
+              Ringkasan Pesanan
+            </h2>
 
-            <div className="flex flex-col gap-4 mb-6 max-h-60 overflow-y-auto">
+            <div className="flex flex-col gap-3.5 mb-5 max-h-64 overflow-y-auto">
               {items.map((item) => (
-                <div key={item.id} className="flex gap-4">
-                  <div className="w-16 h-16 bg-[var(--color-cream)] rounded-[12px] border-[1.5px] border-[var(--color-border-warm)] p-1 shrink-0">
+                <div key={item.id} className="flex gap-3 items-center">
+                  <div className="w-14 h-14 bg-[var(--paper)] rounded-[12px] border border-[var(--line)] p-1 shrink-0">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={item.designImageUrl} alt="Your design" className="w-full h-full object-contain" />
+                    <img
+                      src={item.designImageUrl}
+                      alt={item.productName}
+                      className="w-full h-full object-contain"
+                    />
                   </div>
-                  <div className="flex flex-col justify-center">
-                    <p className="font-semibold text-sm text-[var(--color-cocoa)] line-clamp-1">{item.productName}</p>
-                    <p className="text-xs text-[var(--color-cocoa-70)] capitalize">{item.size} · {item.shape} · Qty {item.quantity}</p>
-                    <p className="text-sm font-bold text-[var(--color-peach-deep)]">{formatPrice(item.pricePerUnit * item.quantity)}</p>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-sm text-[var(--ink)] truncate">
+                      {item.productName}
+                    </p>
+                    <p className="text-xs text-[var(--mute)] capitalize">
+                      {item.size} · {item.shape} · x{item.quantity}
+                    </p>
+                    <p className="text-sm font-bold text-[var(--ink)]">
+                      {formatPrice(item.pricePerUnit * item.quantity)}
+                    </p>
                   </div>
                 </div>
               ))}
             </div>
 
-            <div className="border-t-[1.5px] border-[var(--color-border-warm)] pt-4 flex flex-col gap-2 mb-4 text-sm text-[var(--color-cocoa-70)]">
-              <div className="flex justify-between"><span>Subtotal</span><span>{formatPrice(subtotal)}</span></div>
-              <div className="flex justify-between"><span>Ongkir</span><span>{!courier ? '-' : shippingCost > 0 ? formatPrice(shippingCost) : courier.priceLabel ?? 'Gratis'}</span></div>
+            <div className="border-t border-[var(--line)] pt-4 flex flex-col gap-2 mb-4 text-sm text-[var(--mute)]">
+              <div className="flex justify-between gap-2">
+                <span>Subtotal</span>
+                <span className="text-[var(--ink)] font-medium">{formatPrice(subtotal)}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span>Ongkir</span>
+                <span className="text-[var(--ink)] font-medium text-right">
+                  {!courier
+                    ? 'Pilih di langkah 2'
+                    : shippingCost > 0
+                      ? `${formatPrice(shippingCost)} (perkiraan)`
+                      : courier.priceLabel ?? 'Gratis'}
+                </span>
+              </div>
             </div>
 
-            <div className="border-t-[1.5px] border-[var(--color-border-warm)] pt-4">
+            <div className="border-t border-[var(--line)] pt-4">
               <div className="flex justify-between items-center">
-                <span className="font-heading font-bold text-lg text-[var(--color-cocoa)]">Total</span>
-                <span className="font-heading font-bold text-2xl text-[var(--color-peach-deep)]">{formatPrice(total)}</span>
+                <span className="font-heading font-bold text-base text-[var(--ink)]">Total</span>
+                <span className="font-heading font-bold text-2xl text-[var(--ink)]">
+                  {formatPrice(total)}
+                </span>
               </div>
             </div>
           </div>
