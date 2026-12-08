@@ -1,5 +1,5 @@
 'use client';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { Canvas } from 'fabric';
 import { useStudioStore } from '@/store/useStudioStore';
 import {
@@ -13,6 +13,7 @@ import {
 } from '@/lib/studioActions';
 
 export function StudioCanvas() {
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const elRef = useRef<HTMLCanvasElement>(null);
   const canvas = useStudioStore((s) => s.canvas);
   const { shape, size, bleed } = useStudioStore((s) => s.canvasConfig);
@@ -20,6 +21,33 @@ export function StudioCanvas() {
   const brushColor = useStudioStore((s) => s.brushColor);
   const brushSize = useStudioStore((s) => s.brushSize);
   const total = size + bleed * 2;
+  const [displaySize, setDisplaySize] = useState<number>(total);
+
+  // Hitung lebar wadah agar kanvas pas di layar HP (<= 340px) maupun desktop
+  useEffect(() => {
+    const node = wrapperRef.current;
+    if (!node) return;
+    const measure = () => {
+      const w = Math.floor(node.getBoundingClientRect().width);
+      if (w > 0) {
+        setDisplaySize(Math.min(total, w));
+      }
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(node);
+    return () => ro.disconnect();
+  }, [total]);
+
+  // Terapkan skala CSS ke Fabric.js tanpa mengubah resolusi cetak internal (540x540)
+  useEffect(() => {
+    if (!canvas || displaySize <= 0) return;
+    canvas.setDimensions(
+      { width: `${displaySize}px`, height: `${displaySize}px` },
+      { cssOnly: true }
+    );
+    canvas.calcOffset();
+  }, [canvas, displaySize]);
 
   // 1. Buat canvas Fabric
   useEffect(() => {
@@ -44,23 +72,40 @@ export function StudioCanvas() {
         return;
       }
 
-    const { setHasSelection, setCanvas, setActiveText } = useStudioStore.getState();
-        const sync = () => setActiveText(readActiveText(c));
-        c.on('selection:created', () => { setHasSelection(true); sync(); });
-        c.on('selection:updated', () => { setHasSelection(true); sync(); });
-        c.on('selection:cleared', () => { setHasSelection(false); setActiveText(null); });
-        c.on('text:changed', sync);
+      const initialW = wrapperRef.current
+        ? Math.min(total, Math.floor(wrapperRef.current.getBoundingClientRect().width) || total)
+        : total;
+      c.setDimensions(
+        { width: `${initialW}px`, height: `${initialW}px` },
+        { cssOnly: true }
+      );
+      c.calcOffset();
+
+      const { setHasSelection, setCanvas, setActiveText } = useStudioStore.getState();
+      const sync = () => setActiveText(readActiveText(c));
+      c.on('selection:created', () => {
+        setHasSelection(true);
+        sync();
+      });
+      c.on('selection:updated', () => {
+        setHasSelection(true);
+        sync();
+      });
+      c.on('selection:cleared', () => {
+        setHasSelection(false);
+        setActiveText(null);
+      });
+      c.on('text:changed', sync);
 
       c.requestRenderAll();
       setCanvas(c);
 
-      // Masukkan gambar yang dikirim sebelum canvas siap (mis. dari photobooth).
       for (const src of useStudioStore.getState().takePendingImages()) {
         if (disposed) return;
         try {
           await addImageFromUrl(c, src);
         } catch {
-          /* gambar rusak: lewati saja */
+          // Lewati gambar yang gagal dimuat
         }
       }
     })();
@@ -101,42 +146,50 @@ export function StudioCanvas() {
   const inner = total - bleed * 2;
   const cutStyle = {
     fill: 'none',
-    stroke: 'var(--color-peach-deep, #FF8A65)',
+    stroke: '#141414',
     strokeWidth: 2,
     strokeDasharray: '8 6',
   } as const;
 
   return (
     <div
-      className="relative shrink-0 rounded-[20px] border-[1.5px] border-[var(--color-border-warm)] shadow-[var(--shadow-sticker)]"
+      ref={wrapperRef}
+      className="w-full aspect-square max-w-[340px] md:max-w-[480px] mx-auto relative rounded-[20px] border border-[var(--line)] overflow-hidden"
       style={{
-        width: total,
-        height: total,
         backgroundImage:
-          'conic-gradient(#f6ebe2 25%, #ffffff 0 50%, #f6ebe2 0 75%, #ffffff 0)',
+          'conic-gradient(#EAE5DA 25%, #FFFFFF 0 50%, #EAE5DA 0 75%, #FFFFFF 0)',
         backgroundSize: '20px 20px',
       }}
     >
-      <canvas ref={elRef} />
-      {/* Garis potong (putus-putus). Area antara garis ini dan tepi adalah bleed. */}
-      <svg
-        width={total}
-        height={total}
-        viewBox={`0 0 ${total} ${total}`}
-        className="absolute inset-0 pointer-events-none"
-      >
-        {shape === 'round' && <circle cx={total / 2} cy={total / 2} r={inner / 2} style={cutStyle} />}
-        {shape === 'square' && (
-          <rect x={bleed} y={bleed} width={inner} height={inner} rx={inner * 0.08} style={cutStyle} />
-        )}
-        {shape === 'heart' && (
-          <path
-            d={HEART_PATH}
-            transform={`translate(${bleed} ${bleed + (inner - 0.9 * inner) / 2}) scale(${inner / 100})`}
-            style={{ ...cutStyle, strokeWidth: 2 / (inner / 100) }}
-          />
-        )}
-      </svg>
+      <div style={{ width: displaySize, height: displaySize }} className="relative mx-auto">
+        <canvas ref={elRef} />
+        {/* Garis potong putus-putus */}
+        <svg
+          viewBox={`0 0 ${total} ${total}`}
+          className="absolute inset-0 w-full h-full pointer-events-none"
+        >
+          {shape === 'round' && (
+            <circle cx={total / 2} cy={total / 2} r={inner / 2} style={cutStyle} />
+          )}
+          {shape === 'square' && (
+            <rect
+              x={bleed}
+              y={bleed}
+              width={inner}
+              height={inner}
+              rx={inner * 0.08}
+              style={cutStyle}
+            />
+          )}
+          {shape === 'heart' && (
+            <path
+              d={HEART_PATH}
+              transform={`translate(${bleed} ${bleed + (inner - 0.9 * inner) / 2}) scale(${inner / 100})`}
+              style={{ ...cutStyle, strokeWidth: 2 / (inner / 100) }}
+            />
+          )}
+        </svg>
+      </div>
     </div>
   );
 }

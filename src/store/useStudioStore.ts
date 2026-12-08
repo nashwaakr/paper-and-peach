@@ -75,7 +75,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   pendingImages: [],
   setupComplete: false,
   canvasConfig: { shape: 'round', size: 500, bleed: 20, sizeLabel: '32mm' },
-  selectedTool: 'select',
+  selectedTool: 'upload',
   canvas: null,
   hasSelection: false,
   activeText: null,

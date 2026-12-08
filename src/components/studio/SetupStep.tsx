@@ -72,9 +72,9 @@ export function SetupStep() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Panel Pilihan Bentuk & Ukuran */}
         <div className="lg:col-span-5 bg-[var(--color-paper)] p-6 md:p-8 rounded-[28px] border-[1.5px] border-[var(--color-border-warm)] shadow-[var(--shadow-sticker)]">
-          <h2 className="text-3xl font-heading font-bold text-[var(--color-cocoa)] mb-2 text-center lg:text-left">
+          <h1 className="text-3xl font-heading font-bold text-[var(--ink)] mb-2 text-center lg:text-left">
             Atur Desainmu
-          </h2>
+          </h1>
           <p className="text-center lg:text-left text-sm text-[var(--color-cocoa-70)] mb-6">
             {product ? product.name : 'Pilih bentuk & ukuran, lalu lihat perbandingannya di sebelah.'}
           </p>

@@ -882,7 +882,7 @@ export function EditorialHome() {
                     tabIndex={centerHeroVisible ? 0 : -1}
                     aria-pressed={active}
                     onClick={() => setCategory(cat.id)}
-                    className={`inline-flex items-center gap-1.5 px-3.5 min-h-[44px] sm:min-h-[34px] rounded-full text-xs font-medium border transition-colors ${
+                    className={`inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-full text-xs font-medium border transition-colors ${
                       active
                         ? 'bg-[var(--ink)] border-[var(--ink)] text-white'
                         : 'bg-[var(--surface)] border-[var(--line)] text-[var(--ink)] hover:border-[var(--ink)]'
@@ -906,7 +906,7 @@ export function EditorialHome() {
               <button
                 type="button"
                 onClick={() => setViewMode('orbit')}
-                className="group inline-flex items-center gap-1.5 px-4 min-h-[44px] sm:min-h-[36px] rounded-full bg-[var(--ink)] text-xs font-medium text-white hover:bg-[#2A2A2A] transition-colors"
+                className="group inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-full bg-[var(--ink)] text-xs font-medium text-white hover:bg-[#2A2A2A] transition-colors"
               >
                 <span>Kembali ke Orbit</span>
                 <ArrowRight
@@ -922,7 +922,7 @@ export function EditorialHome() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setCategory(cat.id)}
-                    className={`inline-flex items-center gap-1 px-3 min-h-[44px] sm:min-h-[36px] rounded-full text-xs font-medium transition-colors ${
+                    className={`inline-flex items-center gap-1 px-3 min-h-[44px] rounded-full text-xs font-medium transition-colors ${
                       active
                         ? 'bg-[var(--ink)] text-white'
                         : 'text-[var(--ink)] hover:bg-[var(--surface)]'

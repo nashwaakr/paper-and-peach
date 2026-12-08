@@ -401,7 +401,7 @@ export function SizeGuideVisualizer({
               setScene(s.id);
               setDragPos({ x: 50, y: 50 });
             }}
-            className={`inline-flex items-center gap-1.5 px-3 min-h-[44px] sm:min-h-[36px] rounded-full text-xs font-semibold border transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-full text-xs font-semibold border transition-colors ${
               scene === s.id
                 ? 'bg-[var(--color-peach)] border-[var(--color-peach-deep)] text-[var(--color-cocoa)]'
                 : 'bg-[var(--color-cream)] border-[var(--color-border-warm)] text-[var(--color-cocoa-70)] hover:border-[var(--color-peach)]'
@@ -768,7 +768,7 @@ export function SizeGuideVisualizer({
                 key={s}
                 type="button"
                 onClick={() => setShape(s)}
-                className={`px-3 py-1 rounded-full text-xs font-semibold capitalize border transition-colors ${
+                className={`px-3.5 min-h-[44px] rounded-full text-xs font-semibold capitalize border transition-colors ${
                   shape === s
                     ? 'bg-[var(--color-peach-soft)] border-[var(--color-peach-deep)] text-[var(--color-cocoa)]'
                     : 'bg-[var(--color-cream)] border-[var(--color-border-warm)] text-[var(--color-cocoa-70)]'
@@ -788,7 +788,7 @@ export function SizeGuideVisualizer({
                 key={mm}
                 type="button"
                 onClick={() => setSizeMm(mm)}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${
+                className={`px-3.5 min-h-[44px] rounded-full text-xs font-bold border transition-colors ${
                   sizeMm === mm
                     ? 'bg-[var(--color-peach)] border-[var(--color-peach-deep)] text-[var(--color-cocoa)]'
                     : 'bg-[var(--color-cream)] border-[var(--color-border-warm)] text-[var(--color-cocoa-70)] hover:border-[var(--color-peach)]'
