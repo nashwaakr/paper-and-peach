@@ -24,7 +24,11 @@ export function buildWhatsAppLink(order: Order): string {
     `Alamat: ${order.customer.address}, ${order.customer.city}, ${order.customer.province} ${order.customer.postalCode}`,
     order.customer.note ? `Catatan: ${order.customer.note}` : '',
     '',
-    'Mohon info langkah pembayaran berikutnya ya.',
+    order.paymentMethod === 'qris'
+      ? 'Saya sudah bayar lewat QRIS di website, berikut saya kirim bukti pembayarannya ya.'
+      : order.paymentMethod === 'cod'
+        ? 'Mohon info jadwal dan titik temu COD ya.'
+        : 'Mohon info nomor rekening untuk pembayaran ya.',
   ].filter((l, i, arr) => !(l === '' && arr[i - 1] === ''));
 
   const target = WA_NUMBER || '6285267788738';

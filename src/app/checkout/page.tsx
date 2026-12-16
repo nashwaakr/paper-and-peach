@@ -1,13 +1,25 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, MessageCircle, Download, ShoppingBag, Search } from 'lucide-react';
+import {
+  CheckCircle2,
+  MessageCircle,
+  Download,
+  ShoppingBag,
+  Search,
+  QrCode,
+} from 'lucide-react';
 import { useCartStore, type CartItem } from '@/store/useCartStore';
 import { useOrderStore, ORDER_STATUS_LABEL, type Order } from '@/store/useOrderStore';
 import { useHydrated } from '@/lib/useHydrated';
 import { formatPrice } from '@/lib/pricing';
 import { downscaleDataUrl } from '@/lib/image';
-import { PAYMENT_METHODS, type PaymentMethodId } from '@/lib/config';
+import {
+  DEFAULT_QRIS_SETTINGS,
+  PAYMENT_METHODS,
+  type PaymentMethodId,
+  type QrisSettings,
+} from '@/lib/config';
 import {
   COURIERS,
   REGIONS,
@@ -86,6 +98,27 @@ export default function CheckoutPage() {
   const [placeError, setPlaceError] = useState('');
   const [order, setOrder] = useState<Order | null>(null);
   const [orderedItems, setOrderedItems] = useState<CartItem[]>([]);
+  const [qrisSettings, setQrisSettings] = useState<QrisSettings>({
+    ...DEFAULT_QRIS_SETTINGS,
+    source: 'default',
+  });
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/store-settings/qris', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { settings?: QrisSettings } | null) => {
+        if (active && data?.settings?.qrisImageUrl) {
+          setQrisSettings(data.settings);
+        }
+      })
+      .catch(() => {
+        // Tetap pakai QRIS bawaan di public/qris/qris-default.jpg
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const courier = COURIERS.find((c) => c.id === courierId && isCourierAvailable(c, form.city));
   const paymentOptions = PAYMENT_METHODS.filter((m) => m.id !== 'cod' || courier?.id === 'cod-upn');
@@ -222,6 +255,53 @@ export default function CheckoutPage() {
               <li>Tentukan titik temu dan jam COD bareng admin.</li>
               <li>Bayar {formatPrice(order.total)} tunai saat pesanan diterima.</li>
             </ol>
+          ) : order.paymentMethod === 'qris' ? (
+            <div className="flex flex-col gap-3">
+              <ol className="list-decimal list-inside text-sm text-[var(--mute)] flex flex-col gap-2 leading-relaxed">
+                <li>
+                  Klik tombol WhatsApp di bawah untuk kirim nomor pesanan{' '}
+                  <strong className="font-mono text-[var(--ink)]">#{order.id}</strong> dan lampirkan
+                  screenshot bukti bayar QRIS ({formatPrice(order.total)}).
+                </li>
+                <li>Admin mengecek pembayaranmu dan langsung memasukkan pesanan ke antrean cetak.</li>
+                <li>
+                  Simpan nomor pesanan ini untuk cek progres cetak kapan saja di halaman Lacak Pesanan.
+                </li>
+              </ol>
+
+              <details className="rounded-[14px] border border-[var(--line)] bg-[var(--paper)] px-3.5 py-2.5">
+                <summary className="cursor-pointer text-xs font-semibold text-[var(--ink)] min-h-[36px] flex items-center gap-2">
+                  <QrCode className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Belum sempat scan? Tampilkan ulang QRIS</span>
+                </summary>
+                <div className="pt-3 pb-1 flex flex-col items-center gap-2.5 text-center">
+                  <div className="w-full max-w-[240px] rounded-[14px] bg-white p-2 border border-[var(--line)]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={qrisSettings.qrisImageUrl}
+                      alt={`QRIS ${qrisSettings.merchantName}`}
+                      className="w-full h-auto rounded-[10px] block"
+                    />
+                  </div>
+                  <p className="text-[11px] text-[var(--mute)]">
+                    {qrisSettings.merchantName} · Total {formatPrice(order.total)}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void downloadDesignImage(
+                        qrisSettings.qrisImageUrl,
+                        buildDownloadFilename('qris-paper-and-peach', qrisSettings.qrisImageUrl)
+                      )
+                    }
+                    className="min-h-[44px] px-4 rounded-full border border-[var(--line)] bg-[var(--surface)] hover:border-[#141414] text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Simpan Gambar QRIS</span>
+                  </button>
+                </div>
+              </details>
+            </div>
           ) : (
             <ol className="list-decimal list-inside text-sm text-[var(--mute)] flex flex-col gap-2 leading-relaxed">
               <li>Klik tombol WhatsApp di bawah untuk konfirmasi pesanan ke admin.</li>
@@ -620,10 +700,10 @@ export default function CheckoutPage() {
               <div className="flex flex-col gap-5">
                 <div>
                   <h2 className="font-heading font-bold text-xl text-[var(--ink)]">
-                    Metode Pembayaran
+                    Pembayaran
                   </h2>
                   <p className="text-xs sm:text-sm text-[var(--mute)] mt-1">
-                    Pembayaran dilakukan setelah pesanan masuk dan dikonfirmasi admin lewat WhatsApp.
+                    Bayar langsung lewat QRIS di bawah ini, lalu tekan tombol konfirmasi agar pesananmu langsung masuk ke sistem kami.
                   </p>
                 </div>
 
@@ -659,6 +739,72 @@ export default function CheckoutPage() {
                   })}
                 </div>
 
+                {/* Panel Scan QRIS Langsung di Website */}
+                {activePayment === 'qris' && (
+                  <div className="rounded-[20px] border border-[#141414] bg-[var(--paper)] p-4 sm:p-6 flex flex-col items-center text-center gap-4">
+                    <div className="w-full flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--line)] text-left">
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--mute)]">
+                          Scan QRIS Pembayaran
+                        </p>
+                        <p className="font-heading font-bold text-sm sm:text-base text-[var(--ink)] truncate">
+                          {qrisSettings.merchantName}
+                        </p>
+                        {qrisSettings.nmid && (
+                          <p className="font-mono text-[11px] text-[var(--mute)]">
+                            NMID: {qrisSettings.nmid}
+                          </p>
+                        )}
+                      </div>
+                      <div className="text-left sm:text-right">
+                        <p className="text-[11px] text-[var(--mute)]">Total dibayar</p>
+                        <p className="font-heading font-bold text-xl sm:text-2xl text-[var(--ink)] tracking-[-0.03em]">
+                          {formatPrice(total)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="w-full max-w-[290px] rounded-[16px] bg-white p-2.5 border border-[var(--line)]">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={qrisSettings.qrisImageUrl}
+                        alt={`Kode QRIS pembayaran ${qrisSettings.merchantName}`}
+                        className="w-full h-auto rounded-[10px] block"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void downloadDesignImage(
+                          qrisSettings.qrisImageUrl,
+                          buildDownloadFilename('qris-paper-and-peach', qrisSettings.qrisImageUrl)
+                        )
+                      }
+                      className="min-h-[44px] px-5 rounded-full border border-[#141414] bg-[var(--surface)] hover:bg-[#FFE066] text-xs sm:text-sm font-semibold text-[#141414] inline-flex items-center justify-center gap-2 transition-colors"
+                    >
+                      <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Simpan Gambar QRIS</span>
+                    </button>
+
+                    <ol className="w-full text-left list-decimal list-inside text-xs sm:text-sm text-[var(--mute)] bg-[var(--surface)] border border-[var(--line)] rounded-[14px] p-3.5 sm:p-4 flex flex-col gap-1.5 leading-relaxed">
+                      <li>
+                        Scan QRIS di atas (atau klik <strong>Simpan Gambar QRIS</strong> lalu pilih
+                        dari galeri di GoPay, DANA, OVO, ShopeePay, atau m-banking).
+                      </li>
+                      <li>
+                        Masukkan nominal sesuai total pesanan:{' '}
+                        <strong className="text-[var(--ink)]">{formatPrice(total)}</strong>.
+                      </li>
+                      <li>
+                        Setelah transaksi berhasil, simpan screenshot bukti bayar lalu klik{' '}
+                        <strong className="text-[var(--ink)]">Saya Sudah Bayar</strong> di bawah
+                        untuk masuk ke halaman konfirmasi pesanan.
+                      </li>
+                    </ol>
+                  </div>
+                )}
+
                 {placeError && (
                   <p
                     role="alert"
@@ -682,7 +828,11 @@ export default function CheckoutPage() {
                     onClick={placeOrder}
                     disabled={placing || !ordersReady}
                   >
-                    {placing ? 'Mengirim pesanan...' : `Buat Pesanan · ${formatPrice(total)}`}
+                    {placing
+                      ? 'Menyimpan pesanan...'
+                      : activePayment === 'qris'
+                        ? `Saya Sudah Bayar · ${formatPrice(total)}`
+                        : `Buat Pesanan · ${formatPrice(total)}`}
                   </Button>
                 </div>
               </div>

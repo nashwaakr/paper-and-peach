@@ -5,16 +5,30 @@
 const DEFAULT_STORE_WA = '6285267788738';
 export const WA_NUMBER = (process.env.NEXT_PUBLIC_WA_NUMBER || DEFAULT_STORE_WA).replace(/\D/g, '');
 
+export const DEFAULT_QRIS_SETTINGS = {
+  qrisImageUrl: '/qris/qris-default.jpg',
+  merchantName: 'FLEURASHA, FLOWER AND GIF',
+  nmid: 'ID1025450134776',
+} as const;
+
+export interface QrisSettings {
+  qrisImageUrl: string;
+  merchantName: string;
+  nmid: string;
+  source: 'supabase' | 'default';
+  updatedAt?: string;
+}
+
 export const PAYMENT_METHODS = [
+  {
+    id: 'qris',
+    label: 'QRIS (Bayar Langsung di Web)',
+    description: 'Scan QRIS langsung di halaman ini lewat GoPay, OVO, DANA, ShopeePay, atau m-banking.',
+  },
   {
     id: 'transfer',
     label: 'Transfer Bank',
     description: 'Nomor rekening dikirim admin lewat WhatsApp setelah pesanan masuk.',
-  },
-  {
-    id: 'qris',
-    label: 'QRIS',
-    description: 'Bayar lewat e-wallet atau m-banking. Kode QRIS dikirim admin lewat WhatsApp.',
   },
   {
     id: 'cod',

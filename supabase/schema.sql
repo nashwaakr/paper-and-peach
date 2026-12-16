@@ -585,7 +585,65 @@ create policy "Authenticated admin delete photobooth frames"
   using (true);
 
 -- -----------------------------------------------------------------------------
--- 7. REALTIME PUBLICATION
+-- 7. TABEL: store_settings (Pengaturan Toko Termasuk Foto QRIS Dinamis)
+-- -----------------------------------------------------------------------------
+create table if not exists public.store_settings (
+  key text primary key,
+  value jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+drop trigger if exists trg_store_settings_updated_at on public.store_settings;
+create trigger trg_store_settings_updated_at
+  before update on public.store_settings
+  for each row execute function public.set_updated_at();
+
+revoke all on table public.store_settings from anon;
+grant select on table public.store_settings to anon;
+grant select, insert, update, delete on table public.store_settings to authenticated;
+grant all privileges on table public.store_settings to service_role;
+
+alter table public.store_settings enable row level security;
+
+drop policy if exists "Public can read store settings" on public.store_settings;
+drop policy if exists "Authenticated admin select store settings" on public.store_settings;
+drop policy if exists "Authenticated admin insert store settings" on public.store_settings;
+drop policy if exists "Authenticated admin update store settings" on public.store_settings;
+drop policy if exists "Authenticated admin delete store settings" on public.store_settings;
+
+create policy "Public can read store settings"
+  on public.store_settings
+  for select
+  to anon
+  using (true);
+
+create policy "Authenticated admin select store settings"
+  on public.store_settings
+  for select
+  to authenticated
+  using (true);
+
+create policy "Authenticated admin insert store settings"
+  on public.store_settings
+  for insert
+  to authenticated
+  with check (true);
+
+create policy "Authenticated admin update store settings"
+  on public.store_settings
+  for update
+  to authenticated
+  using (true)
+  with check (true);
+
+create policy "Authenticated admin delete store settings"
+  on public.store_settings
+  for delete
+  to authenticated
+  using (true);
+
+-- -----------------------------------------------------------------------------
+-- 8. REALTIME PUBLICATION
 -- -----------------------------------------------------------------------------
 do $$
 begin

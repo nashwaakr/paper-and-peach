@@ -29,6 +29,7 @@ import { Badge } from '@/components/ui/Badge';
 import { AdminSidebar, type AdminTab } from '@/components/admin/AdminSidebar';
 import { OriginalDesignModal } from '@/components/admin/OriginalDesignModal';
 import { PhotoboothFrameModal } from '@/components/admin/PhotoboothFrameModal';
+import { QrisSettingsPanel } from '@/components/admin/QrisSettingsPanel';
 import { RevenueBarChart, type PeriodKey } from '@/components/admin/RevenueBarChart';
 import { ProductionCalendar } from '@/components/admin/ProductionCalendar';
 import { OrderProportionDonut } from '@/components/admin/OrderProportionDonut';
@@ -1261,43 +1262,51 @@ export default function AdminDashboardPage() {
 
             {/* TAB 6: PENGATURAN */}
             {activeTab === 'settings' && (
-              <section className="bg-[var(--surface)] border border-[var(--line)] rounded-[20px] p-6 flex flex-col gap-4">
-                <h2 className="font-heading font-semibold text-lg tracking-[-0.03em] text-[var(--ink)]">
-                  Integrasi Supabase
-                </h2>
-                <dl className="divide-y divide-[var(--line)] text-sm">
-                  <div className="py-3 flex justify-between gap-4">
-                    <dt className="text-[var(--mute)]">Admin Login</dt>
-                    <dd className="font-medium text-[var(--ink)]">{adminEmail ?? 'Terautentikasi'}</dd>
+              <div className="flex flex-col gap-6">
+                <QrisSettingsPanel />
+
+                <section className="bg-[var(--surface)] border border-[var(--line)] rounded-[20px] p-6 flex flex-col gap-4">
+                  <h2 className="font-heading font-semibold text-lg tracking-[-0.03em] text-[var(--ink)]">
+                    Integrasi Supabase
+                  </h2>
+                  <dl className="divide-y divide-[var(--line)] text-sm">
+                    <div className="py-3 flex justify-between gap-4">
+                      <dt className="text-[var(--mute)]">Admin Login</dt>
+                      <dd className="font-medium text-[var(--ink)]">{adminEmail ?? 'Terautentikasi'}</dd>
+                    </div>
+                    <div className="py-3 flex justify-between gap-4">
+                      <dt className="text-[var(--mute)]">Storage Bucket Orisinal &amp; QRIS</dt>
+                      <dd className="font-mono text-xs text-[var(--ink)]">brand-designs</dd>
+                    </div>
+                    <div className="py-3 flex justify-between gap-4">
+                      <dt className="text-[var(--mute)]">Storage Bucket Custom User</dt>
+                      <dd className="font-mono text-xs text-[var(--ink)]">custom-uploads</dd>
+                    </div>
+                    <div className="py-3 flex justify-between gap-4">
+                      <dt className="text-[var(--mute)]">Storage Bucket Frame Photobooth</dt>
+                      <dd className="font-mono text-xs text-[var(--ink)]">photobooth-frames</dd>
+                    </div>
+                    <div className="py-3 flex justify-between gap-4">
+                      <dt className="text-[var(--mute)]">QRIS Bawaan Lokal</dt>
+                      <dd className="font-mono text-xs text-[var(--ink)]">public/qris/qris-default.jpg</dd>
+                    </div>
+                    <div className="py-3 flex justify-between gap-4">
+                      <dt className="text-[var(--mute)]">Skema SQL</dt>
+                      <dd className="font-mono text-xs text-[var(--ink)]">supabase/schema.sql</dd>
+                    </div>
+                  </dl>
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    <Button variant="secondary" size="sm" className="gap-2" onClick={() => loadAllData()}>
+                      <RefreshCw className="w-4 h-4" aria-hidden="true" />
+                      <span>Muat Ulang Data</span>
+                    </Button>
+                    <Button variant="secondary" size="sm" className="gap-2" onClick={handleExportCsv}>
+                      <Download className="w-4 h-4" aria-hidden="true" />
+                      <span>Unduh Backup CSV</span>
+                    </Button>
                   </div>
-                  <div className="py-3 flex justify-between gap-4">
-                    <dt className="text-[var(--mute)]">Storage Bucket Orisinal</dt>
-                    <dd className="font-mono text-xs text-[var(--ink)]">brand-designs</dd>
-                  </div>
-                  <div className="py-3 flex justify-between gap-4">
-                    <dt className="text-[var(--mute)]">Storage Bucket Custom User</dt>
-                    <dd className="font-mono text-xs text-[var(--ink)]">custom-uploads</dd>
-                  </div>
-                  <div className="py-3 flex justify-between gap-4">
-                    <dt className="text-[var(--mute)]">Storage Bucket Frame Photobooth</dt>
-                    <dd className="font-mono text-xs text-[var(--ink)]">photobooth-frames</dd>
-                  </div>
-                  <div className="py-3 flex justify-between gap-4">
-                    <dt className="text-[var(--mute)]">Skema SQL</dt>
-                    <dd className="font-mono text-xs text-[var(--ink)]">supabase/schema.sql</dd>
-                  </div>
-                </dl>
-                <div className="flex flex-wrap gap-2 pt-2">
-                  <Button variant="secondary" size="sm" className="gap-2" onClick={() => loadAllData()}>
-                    <RefreshCw className="w-4 h-4" aria-hidden="true" />
-                    <span>Muat Ulang Data</span>
-                  </Button>
-                  <Button variant="secondary" size="sm" className="gap-2" onClick={handleExportCsv}>
-                    <Download className="w-4 h-4" aria-hidden="true" />
-                    <span>Unduh Backup CSV</span>
-                  </Button>
-                </div>
-              </section>
+                </section>
+              </div>
             )}
           </div>
 
