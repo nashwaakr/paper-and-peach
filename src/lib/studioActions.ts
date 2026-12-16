@@ -1,6 +1,7 @@
 import type { Canvas, FabricObject, IText } from 'fabric';
 import type { StickerShape } from '@/store/useStudioStore';
 import type { ActiveText } from '@/store/useStudioStore';
+import { buildDownloadFilename, triggerBlobDownload } from '@/lib/downloadDesign';
 
 /**
  * Semua operasi Fabric.js ada di sini.
@@ -227,11 +228,22 @@ export function undoLast(canvas: Canvas) {
 export function exportPng(canvas: Canvas, name = 'paper-and-peach-sticker') {
   canvas.discardActiveObject();
   canvas.requestRenderAll();
-  const url = canvas.toDataURL({ format: 'png', multiplier: 2, quality: 1 });
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${name}.png`;
-  a.click();
+  const filename = buildDownloadFilename(name, 'data:image/png;base64,');
+  const el = canvas.toCanvasElement(2);
+  el.toBlob((blob) => {
+    if (blob) {
+      triggerBlobDownload(blob, filename);
+      return;
+    }
+    const url = canvas.toDataURL({ format: 'png', multiplier: 2, quality: 1 });
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }, 'image/png');
 }
 
 /** Baca data teks yang sedang dipilih di canvas (null jika yang dipilih bukan teks). */

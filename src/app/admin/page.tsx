@@ -18,6 +18,11 @@ import {
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { getSupabaseEnv } from '@/lib/supabase/config';
 import { formatPrice } from '@/lib/pricing';
+import {
+  buildDesignDownloadUrl,
+  buildDownloadFilename,
+  downloadDesignImage,
+} from '@/lib/downloadDesign';
 import { PAYMENT_METHODS } from '@/lib/config';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -1495,18 +1500,27 @@ export default function AdminDashboardPage() {
                       {item.size} · {item.shape} · {item.finish} · {item.quantity}x ({formatPrice(item.pricePerUnit)})
                     </p>
                   </div>
-                  {item.designFileUrl && (
-                    <a
-                      href={item.designFileUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      download
-                      className="inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-full text-xs font-medium bg-[var(--surface)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--ink)] shrink-0"
-                    >
-                      <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Unduh</span>
-                    </a>
-                  )}
+                  {item.designFileUrl && (() => {
+                    const filename = buildDownloadFilename(
+                      `${selectedOrder.id}-${item.productName}`,
+                      item.designFileUrl
+                    );
+                    const downloadHref = buildDesignDownloadUrl(item.designFileUrl, filename);
+                    return (
+                      <a
+                        href={downloadHref}
+                        download={filename}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          void downloadDesignImage(item.designFileUrl!, filename);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-full text-xs font-medium bg-[var(--surface)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--ink)] shrink-0"
+                      >
+                        <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Unduh</span>
+                      </a>
+                    );
+                  })()}
                 </div>
               ))}
             </div>

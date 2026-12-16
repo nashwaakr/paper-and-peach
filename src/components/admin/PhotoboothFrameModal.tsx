@@ -3,16 +3,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Copy,
-  Eye,
-  EyeOff,
   ImagePlus,
-  Plus,
-  RefreshCw,
   Scan,
-  Trash2,
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import {
+  SlotPreviewEditor,
+  type SlotEditorMode,
+} from '@/components/admin/SlotPreviewEditor';
 import {
   FRAME_LAYOUT_SPECS,
   getFrameLayoutSpec,
@@ -22,8 +21,10 @@ import {
 } from '@/types/photoboothFrame';
 import {
   applyTwinStripPairing,
+  autoPunchCanvaFrameImage,
   buildDefaultSlotsForLayout,
   detectTransparentSlotsFromImage,
+  magicWandPunchFrameImage,
 } from '@/lib/frameSlotDetector';
 
 interface PhotoboothFrameModalProps {
@@ -33,28 +34,35 @@ interface PhotoboothFrameModalProps {
   onSaved: (frame: PhotoboothFrame, isEdit: boolean) => void;
 }
 
-const SLOT_DEMO_GRADIENTS = [
-  'linear-gradient(155deg, #EAE3D6 0%, #CFC5B4 100%)',
-  'linear-gradient(155deg, #E2E7DF 0%, #C2CEC0 100%)',
-  'linear-gradient(155deg, #EDE0D9 0%, #D4BEB3 100%)',
-  'linear-gradient(155deg, #E2E0EC 0%, #C5C0D6 100%)',
-  'linear-gradient(155deg, #EDE8D2 0%, #D4CCA8 100%)',
-  'linear-gradient(155deg, #DDE6EA 0%, #B8CBD4 100%)',
-];
+interface ImageSnapshot {
+  file: File | null;
+  previewUrl: string;
+}
 
 const OPAQUE_PNG_WARNING =
-  'File PNG ini tidak memiliki area transparan (0% transparan). Pastikan gambar placeholder di dalam bingkai sudah dihapus dan aktifkan opsi Transparent Background saat menyimpan PNG.';
+  'File PNG ini belum memiliki area lubang transparan (0% transparan). Klik tombol "Klik Lubangi" pada pratinjau untuk melubangi area foto langsung di sini, atau ekspor ulang PNG dengan Transparent Background.';
 
-function getSlotDisplayPoseNumber(slots: FrameSlot[], idx: number): { num: number; isDup: boolean } {
-  const slot = slots[idx];
-  if (slot.duplicateOf !== undefined) {
-    return { num: slot.duplicateOf + 1, isDup: true };
-  }
-  let primaryIdx = 0;
-  for (let i = 0; i <= idx; i++) {
-    if (slots[i].duplicateOf === undefined) primaryIdx += 1;
-  }
-  return { num: primaryIdx, isDup: false };
+function makePunchedPngFile(blob: Blob, originalName?: string): File {
+  const base = (originalName ?? 'frame-photobooth').replace(/\.png$/i, '');
+  return new File([blob], `${base}-transparent.png`, { type: 'image/png' });
+}
+
+function getExpectedSlotCount(layoutType: PhotoboothFrameLayoutType): number {
+  if (layoutType === 'single_1') return 1;
+  if (layoutType === 'strip_3') return 3;
+  if (layoutType === 'strip_4') return 4;
+  if (layoutType === 'grid_2x2') return 4;
+  return 6;
+}
+
+function loadImageElement(src: string, crossOrigin = false): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    if (crossOrigin) img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Gagal memuat gambar frame.'));
+    img.src = src;
+  });
 }
 
 export function PhotoboothFrameModal({
@@ -65,6 +73,7 @@ export function PhotoboothFrameModal({
 }: PhotoboothFrameModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const loadedImageRef = useRef<HTMLImageElement | null>(null);
+  const createdBlobUrlsRef = useRef<string[]>([]);
 
   const [name, setName] = useState(editing?.name ?? '');
   const [layoutType, setLayoutType] = useState<PhotoboothFrameLayoutType>(
@@ -77,9 +86,13 @@ export function PhotoboothFrameModal({
   const [slots, setSlots] = useState<FrameSlot[]>(editing?.slots ?? []);
   const [selectedSlotIdx, setSelectedSlotIdx] = useState<number>(0);
   const [showSlotGuides, setShowSlotGuides] = useState<boolean>(true);
+  const [editorMode, setEditorMode] = useState<SlotEditorMode>('edit');
 
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>(editing?.frameImageUrl ?? '');
+  const [imageHistory, setImageHistory] = useState<ImageSnapshot[]>([]);
+  const [hasCanvaPlaceholders, setHasCanvaPlaceholders] = useState<boolean>(false);
+  const [busyPunch, setBusyPunch] = useState<boolean>(false);
   const [detectStatus, setDetectStatus] = useState<string>('');
   const [transparencyWarning, setTransparencyWarning] = useState<string>('');
   const [isOpaqueImage, setIsOpaqueImage] = useState<boolean>(false);
@@ -96,20 +109,27 @@ export function PhotoboothFrameModal({
   }, [open, onClose]);
 
   useEffect(() => {
+    const urls = createdBlobUrlsRef.current;
     return () => {
-      if (previewUrl.startsWith('blob:')) {
-        URL.revokeObjectURL(previewUrl);
-      }
+      urls.forEach((u) => URL.revokeObjectURL(u));
     };
-  }, [previewUrl]);
+  }, []);
 
   if (!open) return null;
 
   const spec = getFrameLayoutSpec(layoutType);
-  const safeSelectedIdx = Math.min(selectedSlotIdx, Math.max(0, slots.length - 1));
-  const selectedSlot = slots[safeSelectedIdx] ?? null;
 
-  const runDetectionOnImage = (img: HTMLImageElement, preserveManualTwin = false) => {
+  const registerBlobUrl = (blob: Blob | File): string => {
+    const url = URL.createObjectURL(blob);
+    createdBlobUrlsRef.current.push(url);
+    return url;
+  };
+
+  const applyDetectionResult = (
+    img: HTMLImageElement,
+    preserveManualTwin = false,
+    statusPrefix = ''
+  ) => {
     const result = detectTransparentSlotsFromImage(img, {
       isTwinStrip: preserveManualTwin ? isTwinStrip : undefined,
       alphaThreshold: 40,
@@ -117,21 +137,20 @@ export function PhotoboothFrameModal({
 
     setCanvasWidth(result.canvasWidth);
     setCanvasHeight(result.canvasHeight);
+    setHasCanvaPlaceholders(result.hasCanvaPlaceholders);
 
-    // Kasus 1: File PNG 100% solid (0 piksel transparan)
     if (!result.hasTransparency) {
       setIsOpaqueImage(true);
       setTransparencyWarning(OPAQUE_PNG_WARNING);
       setDetectStatus('');
       setSlots([]);
       setSelectedSlotIdx(0);
-      return;
+      return result;
     }
 
     setIsOpaqueImage(false);
     setTransparencyWarning('');
 
-    // Kasus 2: Lubang foto transparan berhasil terdeteksi -> auto-klasifikasi layout & Twin Strip
     if (result.slots.length > 0) {
       setSlots(result.slots);
       setSelectedSlotIdx(0);
@@ -148,28 +167,41 @@ export function PhotoboothFrameModal({
       const detectedSpec = getFrameLayoutSpec(nextLayout);
       const uniqueCount = result.slots.filter((s) => s.duplicateOf === undefined).length;
       setDetectStatus(
-        `Terdeteksi otomatis: ${detectedSpec.label} (${result.slots.length} lubang, ${uniqueCount} pose unik) pada kanvas ${result.canvasWidth} x ${result.canvasHeight} px (${result.transparentPercent}% area transparan).`
+        `${statusPrefix}Terdeteksi otomatis: ${detectedSpec.label} (${result.slots.length} lubang, ${uniqueCount} pose unik) pada kanvas ${result.canvasWidth} x ${result.canvasHeight} px (${result.transparentPercent}% area transparan).`
       );
-      return;
+      return result;
     }
 
-    // Kasus 3: Ada piksel transparan (mis. sudut luar), namun belum ada lubang foto >= 2% luas kanvas
     const fallback = buildDefaultSlotsForLayout(layoutType, isTwinStrip);
     setSlots(fallback);
     setSelectedSlotIdx(0);
     setTransparencyWarning(
-      `Area transparan terdeteksi (${result.transparentPercent}%), namun belum ditemukan lubang foto utama yang cukup besar (>= 2% kanvas). Pastikan bagian dalam bingkai sudah kosong transparan atau sesuaikan slot manual.`
+      `Area transparan terdeteksi (${result.transparentPercent}%), namun belum ditemukan lubang foto utama (>= 2% kanvas). Gunakan "Klik Lubangi" atau seret kotak slot langsung di pratinjau.`
     );
     setDetectStatus('');
+    return result;
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const ensureLoadedImage = async (): Promise<HTMLImageElement | null> => {
+    if (loadedImageRef.current) return loadedImageRef.current;
+    if (!previewUrl) return null;
+    try {
+      const img = await loadImageElement(previewUrl, !previewUrl.startsWith('blob:'));
+      loadedImageRef.current = img;
+      return img;
+    } catch {
+      setError('Gagal membaca piksel gambar. Unggah ulang file PNG untuk memprosesnya.');
+      return null;
+    }
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const picked = e.target.files?.[0];
     e.target.value = '';
     if (!picked) return;
 
     if (picked.type !== 'image/png') {
-      setError('Format frame harus PNG transparan (.png).');
+      setError('Format frame harus PNG (.png).');
       return;
     }
     if (picked.size > 15 * 1024 * 1024) {
@@ -178,37 +210,142 @@ export function PhotoboothFrameModal({
     }
 
     setError('');
+    setEditorMode('edit');
+    setImageHistory([]);
+
+    const objUrl = registerBlobUrl(picked);
     setFile(picked);
-    if (previewUrl.startsWith('blob:')) {
-      URL.revokeObjectURL(previewUrl);
-    }
-    const objUrl = URL.createObjectURL(picked);
     setPreviewUrl(objUrl);
 
-    const img = new Image();
-    img.onload = () => {
+    try {
+      const img = await loadImageElement(objUrl);
       loadedImageRef.current = img;
-      runDetectionOnImage(img, false);
-    };
-    img.src = objUrl;
+
+      const initial = detectTransparentSlotsFromImage(img, { alphaThreshold: 40 });
+
+      // Jika file berasal dari Canva yang masih berisi placeholder langit biru + bukit hijau,
+      // langsung lubangi otomatis sambil menyimpan versi asli di riwayat Urungkan.
+      if (initial.hasCanvaPlaceholders) {
+        setBusyPunch(true);
+        try {
+          const punched = await autoPunchCanvaFrameImage(img);
+          if (punched && punched.punchedRegions > 0) {
+            const punchedFile = makePunchedPngFile(punched.blob, picked.name);
+            const punchedUrl = registerBlobUrl(punchedFile);
+            const punchedImg = await loadImageElement(punchedUrl);
+
+            setImageHistory([{ file: picked, previewUrl: objUrl }]);
+            setFile(punchedFile);
+            setPreviewUrl(punchedUrl);
+            loadedImageRef.current = punchedImg;
+            applyDetectionResult(
+              punchedImg,
+              false,
+              `${punched.punchedRegions} placeholder bawaan Canva otomatis dilubangi. `
+            );
+            return;
+          }
+        } finally {
+          setBusyPunch(false);
+        }
+      }
+
+      applyDetectionResult(img, false);
+    } catch {
+      setError('File PNG tidak dapat dibaca. Coba pilih file PNG lainnya.');
+    }
   };
 
-  const handleRedetect = () => {
-    if (loadedImageRef.current) {
-      runDetectionOnImage(loadedImageRef.current, false);
-      return;
+  const handleAutoPunchCanva = async () => {
+    setError('');
+    const img = await ensureLoadedImage();
+    if (!img) return;
+
+    setBusyPunch(true);
+    try {
+      const punched = await autoPunchCanvaFrameImage(img);
+      if (!punched || punched.punchedRegions === 0) {
+        setTransparencyWarning(
+          'Tidak ditemukan area placeholder Canva yang bisa dilubangi otomatis. Gunakan alat "Klik Lubangi" untuk mengklik tiap lubang foto.'
+        );
+        setHasCanvaPlaceholders(false);
+        return;
+      }
+
+      const punchedFile = makePunchedPngFile(punched.blob, file?.name ?? name);
+      const punchedUrl = registerBlobUrl(punchedFile);
+      const punchedImg = await loadImageElement(punchedUrl);
+
+      setImageHistory((prev) => [...prev, { file, previewUrl }]);
+      setFile(punchedFile);
+      setPreviewUrl(punchedUrl);
+      loadedImageRef.current = punchedImg;
+      setEditorMode('edit');
+      applyDetectionResult(
+        punchedImg,
+        false,
+        `${punched.punchedRegions} placeholder Canva berhasil dilubangi. `
+      );
+    } catch {
+      setError('Gagal memproses pelubangan otomatis pada gambar ini.');
+    } finally {
+      setBusyPunch(false);
     }
-    if (!previewUrl) return;
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
+  };
+
+  const handleMagicWandClick = async (normX: number, normY: number) => {
+    setError('');
+    const img = await ensureLoadedImage();
+    if (!img) return;
+
+    setBusyPunch(true);
+    try {
+      const punched = await magicWandPunchFrameImage(img, normX, normY);
+      if (!punched || punched.erasedPixels === 0) {
+        setDetectStatus('Titik yang diklik sudah transparan. Klik pada area berwarna solid di dalam bingkai.');
+        return;
+      }
+
+      const punchedFile = makePunchedPngFile(punched.blob, file?.name ?? name);
+      const punchedUrl = registerBlobUrl(punchedFile);
+      const punchedImg = await loadImageElement(punchedUrl);
+
+      setImageHistory((prev) => [...prev, { file, previewUrl }]);
+      setFile(punchedFile);
+      setPreviewUrl(punchedUrl);
+      loadedImageRef.current = punchedImg;
+      applyDetectionResult(punchedImg, false, 'Area berhasil dilubangi. ');
+    } catch {
+      setError('Gagal melubangi area gambar. Coba unggah ulang file PNG lokal.');
+    } finally {
+      setBusyPunch(false);
+    }
+  };
+
+  const handleUndoImage = async () => {
+    if (imageHistory.length === 0) return;
+    const prevSnapshot = imageHistory[imageHistory.length - 1];
+    setImageHistory((prev) => prev.slice(0, -1));
+    setFile(prevSnapshot.file);
+    setPreviewUrl(prevSnapshot.previewUrl);
+
+    try {
+      const img = await loadImageElement(
+        prevSnapshot.previewUrl,
+        !prevSnapshot.previewUrl.startsWith('blob:')
+      );
       loadedImageRef.current = img;
-      runDetectionOnImage(img, false);
-    };
-    img.onerror = () => {
-      setError('Gagal membaca ulang piksel gambar. Unggah ulang file PNG untuk deteksi otomatis.');
-    };
-    img.src = previewUrl;
+      applyDetectionResult(img, false, 'Perubahan gambar dibatalkan. ');
+    } catch {
+      loadedImageRef.current = null;
+    }
+  };
+
+  const handleRedetect = async () => {
+    setError('');
+    const img = await ensureLoadedImage();
+    if (!img) return;
+    applyDetectionResult(img, false);
   };
 
   const handleToggleTwinStrip = (nextTwin: boolean) => {
@@ -223,59 +360,46 @@ export function PhotoboothFrameModal({
 
   const handleLayoutChange = (nextLayout: PhotoboothFrameLayoutType) => {
     setLayoutType(nextLayout);
-    if (nextLayout === 'twin_strip') {
-      setIsTwinStrip(true);
-      if (!isOpaqueImage) {
-        setSlots((prev) =>
-          prev.length > 0
-            ? applyTwinStripPairing(prev, true)
-            : buildDefaultSlotsForLayout('twin_strip', true)
-        );
+    const nextTwin = nextLayout === 'twin_strip';
+    setIsTwinStrip(nextTwin);
+
+    if (isOpaqueImage) return;
+
+    const expected = getExpectedSlotCount(nextLayout);
+    setSlots((prev) => {
+      if (prev.length === expected) {
+        return applyTwinStripPairing(prev, nextTwin);
       }
-    } else {
-      setIsTwinStrip(false);
-      if (!isOpaqueImage) {
-        setSlots((prev) =>
-          prev.length > 0
-            ? applyTwinStripPairing(prev, false)
-            : buildDefaultSlotsForLayout(nextLayout, false)
-        );
-      }
-    }
+      return buildDefaultSlotsForLayout(nextLayout, nextTwin);
+    });
+    setSelectedSlotIdx(0);
   };
 
-  const updateSelectedSlot = (patch: Partial<FrameSlot>) => {
-    setSlots((prev) =>
-      prev.map((slot, idx) => {
-        if (idx !== safeSelectedIdx) return slot;
-        const nx = Math.max(0, Math.min(0.95, patch.x ?? slot.x));
-        const ny = Math.max(0, Math.min(0.95, patch.y ?? slot.y));
-        const nw = Math.max(0.05, Math.min(1 - nx, patch.width ?? slot.width));
-        const nh = Math.max(0.05, Math.min(1 - ny, patch.height ?? slot.height));
-        return {
-          ...slot,
-          x: Number(nx.toFixed(4)),
-          y: Number(ny.toFixed(4)),
-          width: Number(nw.toFixed(4)),
-          height: Number(nh.toFixed(4)),
-        };
-      })
-    );
+  const handleAddDrawnSlot = (drawn: FrameSlot) => {
+    const next = applyTwinStripPairing([...slots, drawn], isTwinStrip);
+    setSlots(next);
+    setSelectedSlotIdx(next.length - 1);
   };
 
-  const handleAddSlot = () => {
-    const newSlot: FrameSlot = { x: 0.12, y: 0.12, width: 0.76, height: 0.22 };
+  const handleAddQuickSlot = () => {
+    const offset = (slots.length % 4) * 0.04;
+    const newSlot: FrameSlot = {
+      x: Math.min(0.65, 0.1 + offset),
+      y: Math.min(0.68, 0.1 + offset),
+      width: isTwinStrip ? 0.38 : 0.72,
+      height: 0.22,
+    };
     const next = applyTwinStripPairing([...slots, newSlot], isTwinStrip);
     setSlots(next);
     setSelectedSlotIdx(next.length - 1);
   };
 
-  const handleRemoveSelectedSlot = () => {
+  const handleDeleteSlot = (idx: number) => {
     if (slots.length <= 1) return;
-    const filtered = slots.filter((_, idx) => idx !== safeSelectedIdx);
+    const filtered = slots.filter((_, i) => i !== idx);
     const next = applyTwinStripPairing(filtered, isTwinStrip);
     setSlots(next);
-    setSelectedSlotIdx(Math.max(0, safeSelectedIdx - 1));
+    setSelectedSlotIdx(Math.max(0, Math.min(idx - 1, next.length - 1)));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -287,7 +411,7 @@ export function PhotoboothFrameModal({
       return;
     }
     if (!editing && !file) {
-      setError('Pilih file PNG transparan frame terlebih dahulu.');
+      setError('Pilih file PNG frame terlebih dahulu.');
       return;
     }
     if (isOpaqueImage) {
@@ -334,11 +458,9 @@ export function PhotoboothFrameModal({
     }
   };
 
-  const uniquePoses = slots.filter((s) => s.duplicateOf === undefined).length;
-
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-3 sm:p-4"
       onClick={onClose}
     >
       <div
@@ -369,36 +491,39 @@ export function PhotoboothFrameModal({
 
         <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* KOLOM KIRI: Form Pengaturan & Panduan Ukuran Kanvas */}
-          <div className="lg:col-span-6 flex flex-col gap-4">
-            {/* Panduan Ukuran Kanvas */}
+          <div className="lg:col-span-5 flex flex-col gap-4">
+            {/* Panduan Ukuran Kanvas (Dapat diklik langsung untuk memilih layout) */}
             <div className="rounded-[16px] border border-[var(--line)] bg-[var(--paper)] p-4">
               <p className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--mute)] mb-2">
                 Panduan Ukuran Kanvas PNG (Canva / Figma)
               </p>
               <div className="grid grid-cols-2 gap-2 text-xs">
                 {FRAME_LAYOUT_SPECS.map((s) => (
-                  <div
+                  <button
                     key={s.id}
-                    className={`rounded-[10px] px-2.5 py-2 border ${
+                    type="button"
+                    onClick={() => handleLayoutChange(s.id)}
+                    aria-pressed={layoutType === s.id}
+                    className={`min-h-[48px] text-left rounded-[10px] px-2.5 py-2 border transition-colors ${
                       layoutType === s.id
                         ? 'bg-[#FFE066] border-[#141414] text-[#141414]'
-                        : 'bg-[var(--surface)] border-[var(--line)] text-[var(--ink)]'
+                        : 'bg-[var(--surface)] border-[var(--line)] text-[var(--ink)] hover:border-[#141414]'
                     }`}
                   >
-                    <p className="font-semibold">{s.label}</p>
-                    <p className="font-mono text-[11px] opacity-85">{s.recommendedSize}</p>
-                  </div>
+                    <span className="block font-semibold">{s.label}</span>
+                    <span className="block font-mono text-[11px] opacity-85">{s.recommendedSize}</span>
+                  </button>
                 ))}
               </div>
               <p className="text-[11px] text-[var(--mute)] mt-2.5 leading-relaxed">
-                Ekspor PNG dengan area lubang foto transparan (hapus placeholder gambar dan centang Transparent Background). Tipe layout &amp; Twin Strip akan terdeteksi otomatis.
+                Unggah PNG dari Canva atau Figma. Placeholder bawaan Canva (langit biru dan bukit hijau) otomatis dilubangi, atau pakai alat <strong>Klik Lubangi</strong> di sebelah kanan.
               </p>
             </div>
 
-            {/* Unggah File PNG (ditempatkan jelas agar deteksi otomatis langsung mengisi layout) */}
+            {/* 1. File Frame PNG */}
             <div className="flex flex-col gap-2">
               <span className="text-xs font-semibold text-[var(--ink)]">
-                1. File Frame PNG Transparan
+                1. File Frame PNG
               </span>
               <input
                 ref={fileInputRef}
@@ -414,16 +539,17 @@ export function PhotoboothFrameModal({
                   className="min-h-[44px] px-4 rounded-full bg-[#141414] text-white text-xs font-semibold inline-flex items-center gap-2 hover:opacity-90"
                 >
                   <ImagePlus className="w-4 h-4" aria-hidden="true" />
-                  {previewUrl ? 'Ganti File PNG' : 'Pilih File PNG Transparan'}
+                  {previewUrl ? 'Ganti File PNG' : 'Pilih File PNG'}
                 </button>
                 {previewUrl && (
                   <button
                     type="button"
                     onClick={handleRedetect}
-                    className="min-h-[44px] px-3.5 rounded-full border border-[var(--line)] bg-[var(--paper)] hover:border-[#141414] text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5"
+                    disabled={busyPunch}
+                    className="min-h-[44px] px-3.5 rounded-full border border-[var(--line)] bg-[var(--paper)] hover:border-[#141414] text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5 disabled:opacity-45"
                   >
                     <Scan className="w-4 h-4" aria-hidden="true" />
-                    Deteksi Ulang Otomatis
+                    Deteksi Ulang
                   </button>
                 )}
               </div>
@@ -448,7 +574,7 @@ export function PhotoboothFrameModal({
               )}
             </div>
 
-            {/* Nama Frame */}
+            {/* 2. Nama Frame */}
             <div className="flex flex-col gap-1.5">
               <label htmlFor="frame-name" className="text-xs font-semibold text-[var(--ink)]">
                 2. Nama Frame
@@ -465,7 +591,7 @@ export function PhotoboothFrameModal({
               />
             </div>
 
-            {/* Tipe Layout (otomatis terisi dari deteksi, tetap bisa diubah manual) */}
+            {/* 3. Tipe Layout */}
             <div className="flex flex-col gap-1.5">
               <label htmlFor="frame-layout" className="text-xs font-semibold text-[var(--ink)]">
                 3. Tipe Layout (Otomatis dari Bentuk PNG)
@@ -520,91 +646,6 @@ export function PhotoboothFrameModal({
               </label>
             </div>
 
-            {/* Penyesuaian Manual Kotak Slot Terpilih */}
-            {selectedSlot && !isOpaqueImage && (
-              <div className="rounded-[16px] border border-[var(--line)] bg-[var(--paper)] p-4 flex flex-col gap-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[var(--ink)]">
-                    Sesuaikan Slot #{safeSelectedIdx + 1} (
-                    {getSlotDisplayPoseNumber(slots, safeSelectedIdx).isDup
-                      ? `Duplikat Pose ${getSlotDisplayPoseNumber(slots, safeSelectedIdx).num}`
-                      : `Pose ${getSlotDisplayPoseNumber(slots, safeSelectedIdx).num}`}
-                    )
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={handleAddSlot}
-                      className="min-h-[44px] px-3 rounded-full bg-[var(--surface)] border border-[var(--line)] hover:border-[#141414] text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1"
-                    >
-                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                      Slot
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleRemoveSelectedSlot}
-                      disabled={slots.length <= 1}
-                      aria-label="Hapus slot terpilih"
-                      className="min-h-[44px] min-w-[44px] rounded-full bg-[var(--surface)] border border-[var(--line)] hover:border-[#141414] text-[#B91C1C] inline-flex items-center justify-center disabled:opacity-40"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3 text-xs text-[var(--mute)]">
-                  <label className="flex flex-col gap-1">
-                    <span>Posisi Kiri: {Math.round(selectedSlot.x * 100)}%</span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={0.9}
-                      step={0.005}
-                      value={selectedSlot.x}
-                      onChange={(e) => updateSelectedSlot({ x: Number(e.target.value) })}
-                      className="accent-[#141414] min-h-[32px]"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span>Posisi Atas: {Math.round(selectedSlot.y * 100)}%</span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={0.9}
-                      step={0.005}
-                      value={selectedSlot.y}
-                      onChange={(e) => updateSelectedSlot({ y: Number(e.target.value) })}
-                      className="accent-[#141414] min-h-[32px]"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span>Lebar: {Math.round(selectedSlot.width * 100)}%</span>
-                    <input
-                      type="range"
-                      min={0.08}
-                      max={1}
-                      step={0.005}
-                      value={selectedSlot.width}
-                      onChange={(e) => updateSelectedSlot({ width: Number(e.target.value) })}
-                      className="accent-[#141414] min-h-[32px]"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span>Tinggi: {Math.round(selectedSlot.height * 100)}%</span>
-                    <input
-                      type="range"
-                      min={0.08}
-                      max={1}
-                      step={0.005}
-                      value={selectedSlot.height}
-                      onChange={(e) => updateSelectedSlot({ height: Number(e.target.value) })}
-                      className="accent-[#141414] min-h-[32px]"
-                    />
-                  </label>
-                </div>
-              </div>
-            )}
-
             {error && (
               <p
                 role="alert"
@@ -622,7 +663,7 @@ export function PhotoboothFrameModal({
                 type="submit"
                 variant="primary"
                 size="md"
-                disabled={submitting || isOpaqueImage}
+                disabled={submitting || busyPunch || isOpaqueImage}
               >
                 {submitting
                   ? 'Menyimpan...'
@@ -633,197 +674,36 @@ export function PhotoboothFrameModal({
             </div>
           </div>
 
-          {/* KOLOM KANAN: Pratinjau Interaktif Multi-Layer (Foto Simulasi di Belakang PNG) */}
-          <div className="lg:col-span-6 flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--mute)]">
-                {isOpaqueImage
-                  ? 'Pratinjau Interaktif (0% Transparan)'
-                  : `Pratinjau Interaktif (${slots.length} slot · ${uniquePoses} pose unik)`}
-              </p>
-              {previewUrl && !isOpaqueImage && (
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setShowSlotGuides((v) => !v)}
-                    aria-pressed={showSlotGuides}
-                    className="min-h-[44px] px-2.5 rounded-full border border-[var(--line)] bg-[var(--paper)] hover:border-[#141414] text-xs font-medium text-[var(--ink)] inline-flex items-center gap-1.5"
-                  >
-                    {showSlotGuides ? (
-                      <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
-                    ) : (
-                      <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                    )}
-                    <span>{showSlotGuides ? 'Sembunyikan Garis' : 'Tampilkan Garis'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSlots(buildDefaultSlotsForLayout(layoutType, isTwinStrip))}
-                    className="min-h-[44px] px-2.5 text-xs font-medium text-[var(--mute)] hover:text-[var(--ink)] inline-flex items-center gap-1"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                    Reset
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <div
-              style={{
-                backgroundImage:
-                  'repeating-conic-gradient(#E8E4DA 0% 25%, #FBFAF6 0% 50%)',
-                backgroundSize: '16px 16px',
+          {/* KOLOM KANAN: Pratinjau Interaktif Langsung (Seret, Resize, Gambar Kotak, & Klik Lubangi) */}
+          <div className="lg:col-span-7">
+            <SlotPreviewEditor
+              previewUrl={previewUrl}
+              canvasWidth={canvasWidth}
+              canvasHeight={canvasHeight}
+              slots={slots}
+              selectedSlotIdx={selectedSlotIdx}
+              isOpaqueImage={isOpaqueImage}
+              hasCanvaPlaceholders={hasCanvaPlaceholders}
+              showSlotGuides={showSlotGuides}
+              editorMode={editorMode}
+              canUndoImage={imageHistory.length > 0}
+              busyPunch={busyPunch}
+              onSelectSlot={setSelectedSlotIdx}
+              onChangeSlots={setSlots}
+              onAddDrawnSlot={handleAddDrawnSlot}
+              onAddQuickSlot={handleAddQuickSlot}
+              onDeleteSlot={handleDeleteSlot}
+              onMagicWandClick={handleMagicWandClick}
+              onAutoPunchCanva={handleAutoPunchCanva}
+              onUndoImage={handleUndoImage}
+              onToggleGuides={() => setShowSlotGuides((v) => !v)}
+              onChangeMode={setEditorMode}
+              onUploadClick={() => fileInputRef.current?.click()}
+              onResetStandard={() => {
+                setSlots(buildDefaultSlotsForLayout(layoutType, isTwinStrip));
+                setSelectedSlotIdx(0);
               }}
-              className="w-full min-h-[440px] rounded-[18px] border border-[var(--line)] p-5 flex items-center justify-center relative"
-            >
-              {previewUrl ? (
-                <div
-                  style={{
-                    aspectRatio: `${canvasWidth} / ${canvasHeight}`,
-                    maxHeight: '540px',
-                    width: canvasWidth >= canvasHeight ? '100%' : 'auto',
-                    height: canvasWidth >= canvasHeight ? 'auto' : '520px',
-                  }}
-                  className="relative max-w-full bg-white border border-black/15 overflow-hidden select-none"
-                >
-                  {/* Layer 1: Foto Simulasi berada DI BELAKANG PNG transparan frame */}
-                  {!isOpaqueImage &&
-                    slots.map((slot, idx) => {
-                      const info = getSlotDisplayPoseNumber(slots, idx);
-                      return (
-                        <div
-                          key={`sim-${idx}`}
-                          aria-hidden="true"
-                          style={{
-                            left: `${slot.x * 100}%`,
-                            top: `${slot.y * 100}%`,
-                            width: `${slot.width * 100}%`,
-                            height: `${slot.height * 100}%`,
-                            background:
-                              SLOT_DEMO_GRADIENTS[(info.num - 1) % SLOT_DEMO_GRADIENTS.length],
-                          }}
-                          className="absolute flex items-center justify-center overflow-hidden"
-                        >
-                          {/* Siluet potret minimalis untuk memverifikasi posisi wajah di balik tepi frame */}
-                          <svg
-                            viewBox="0 0 100 100"
-                            className="w-3/5 h-3/5 text-[#141414]/20"
-                            fill="currentColor"
-                          >
-                            <circle cx="50" cy="36" r="18" />
-                            <path d="M 18 92 C 18 68 32 58 50 58 C 68 58 82 68 82 92 Z" />
-                          </svg>
-                        </div>
-                      );
-                    })}
-
-                  {/* Layer 2: PNG Frame Transparan menumpuk di atas foto simulasi */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={previewUrl}
-                    alt="Pratinjau frame PNG transparan"
-                    className={`absolute inset-0 w-full h-full object-fill pointer-events-none z-10 ${
-                      isOpaqueImage ? 'opacity-45' : ''
-                    }`}
-                  />
-
-                  {/* Layer 3a: Indikator Visual jika PNG 0% Transparan (tidak menimpa slot palsu) */}
-                  {isOpaqueImage && (
-                    <div className="absolute inset-0 z-20 flex items-center justify-center p-4 bg-[#141414]/65">
-                      <div className="w-full max-w-[260px] rounded-[16px] bg-[#FBFAF6] border border-[#141414] p-4 text-center flex flex-col items-center gap-2.5">
-                        <div className="w-10 h-10 rounded-full bg-[#F3DCDC] text-[#141414] flex items-center justify-center">
-                          <AlertTriangle className="w-5 h-5" aria-hidden="true" />
-                        </div>
-                        <p className="font-heading font-bold text-sm text-[#141414]">
-                          PNG Tidak Transparan (0%)
-                        </p>
-                        <p className="text-[11px] text-[#5C5953] leading-relaxed">
-                          Foto di belakang bingkai tidak akan terlihat karena area foto masih tertutup gambar solid. Hapus placeholder di Canva lalu ekspor PNG dengan centang <strong>Transparent background</strong>.
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => fileInputRef.current?.click()}
-                          className="mt-1 min-h-[44px] px-4 rounded-full bg-[#141414] text-white text-xs font-semibold"
-                        >
-                          Unggah Ulang PNG Transparan
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Layer 3b: Kotak Garis Putus-Putus + Label Jelas di Setiap Lubang Terdeteksi */}
-                  {!isOpaqueImage &&
-                    showSlotGuides &&
-                    slots.map((slot, idx) => {
-                      const info = getSlotDisplayPoseNumber(slots, idx);
-                      const isSel = idx === safeSelectedIdx;
-                      return (
-                        <button
-                          key={`guide-${idx}`}
-                          type="button"
-                          onClick={() => setSelectedSlotIdx(idx)}
-                          style={{
-                            left: `${slot.x * 100}%`,
-                            top: `${slot.y * 100}%`,
-                            width: `${slot.width * 100}%`,
-                            height: `${slot.height * 100}%`,
-                          }}
-                          title={`Klik untuk menyesuaikan Slot ${idx + 1}`}
-                          className={`absolute z-20 flex flex-col items-center justify-center p-1 transition-colors ${
-                            isSel
-                              ? 'border-2 border-solid border-[#141414] bg-[#FFE066]/15'
-                              : 'border-2 border-dashed border-[#141414]/75 hover:border-[#141414]'
-                          }`}
-                        >
-                          <span
-                            className={`px-2 py-0.5 rounded-full font-heading font-bold text-[10px] sm:text-[11px] leading-tight whitespace-nowrap ${
-                              info.isDup
-                                ? 'bg-[#FFE066] text-[#141414] border border-[#141414]'
-                                : 'bg-[#141414] text-white'
-                            }`}
-                          >
-                            {info.isDup ? `Duplikat Pose ${info.num}` : `Pose ${info.num}`}
-                          </span>
-                        </button>
-                      );
-                    })}
-                </div>
-              ) : (
-                <div className="text-center max-w-xs">
-                  <p className="font-heading font-semibold text-base text-[var(--ink)] mb-1">
-                    Belum ada file PNG dipilih
-                  </p>
-                  <p className="text-xs text-[var(--mute)] leading-relaxed">
-                    Unggah file PNG transparan Anda. Sistem otomatis memindai lubang foto, mengenali tipe layout, dan menampilkan pratinjau di sini.
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {slots.length > 0 && !isOpaqueImage && (
-              <div className="flex flex-wrap gap-1.5">
-                {slots.map((_, idx) => {
-                  const info = getSlotDisplayPoseNumber(slots, idx);
-                  const active = idx === safeSelectedIdx;
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setSelectedSlotIdx(idx)}
-                      className={`min-h-[44px] px-3 rounded-full text-xs font-semibold border transition-colors ${
-                        active
-                          ? 'bg-[#141414] text-white border-[#141414]'
-                          : 'bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[#141414]'
-                      }`}
-                    >
-                      {info.isDup
-                        ? `Slot ${idx + 1} · Duplikat Pose ${info.num}`
-                        : `Slot ${idx + 1} · Pose ${info.num}`}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            />
           </div>
         </form>
       </div>

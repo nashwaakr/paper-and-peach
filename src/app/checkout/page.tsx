@@ -16,6 +16,11 @@ import {
   validateIndonesianPostalCode,
 } from '@/lib/shipping';
 import { buildWhatsAppLink } from '@/lib/whatsapp';
+import {
+  buildDesignDownloadUrl,
+  buildDownloadFilename,
+  downloadDesignImage,
+} from '@/lib/downloadDesign';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 
@@ -246,16 +251,24 @@ export default function CheckoutPage() {
             </p>
             <div className="flex flex-col gap-2.5">
               {order.items.map((it, idx) => {
-                const downloadHref = it.designFileUrl
-                  ? `${it.designFileUrl}?download=1`
-                  : orderedItems[idx]?.designImageUrl ?? it.thumbnail;
-                const previewSrc =
+                const rawDesignUrl =
                   it.designFileUrl ?? orderedItems[idx]?.designImageUrl ?? it.thumbnail;
+                const filename = buildDownloadFilename(
+                  `${order.id}-design-${idx + 1}`,
+                  rawDesignUrl
+                );
+                const downloadHref = buildDesignDownloadUrl(rawDesignUrl, filename);
+                const previewSrc = rawDesignUrl;
                 return (
                   <a
                     key={it.id}
                     href={downloadHref}
-                    download={`${order.id}-design-${idx + 1}.png`}
+                    download={filename}
+                    onClick={(e) => {
+                      if (!rawDesignUrl) return;
+                      e.preventDefault();
+                      void downloadDesignImage(rawDesignUrl, filename);
+                    }}
                     className="flex items-center gap-3 p-3 min-h-[56px] rounded-[14px] border border-[var(--line)] bg-[var(--paper)] hover:border-[var(--ink)] transition-colors"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
