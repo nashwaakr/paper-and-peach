@@ -210,7 +210,7 @@ export function ToolPanel() {
           </button>
           {error && <p className="text-xs text-[#B91C1C] mt-3">{error}</p>}
           <p className="text-xs text-[var(--mute)] mt-3 leading-relaxed">
-            Geser gambar untuk pindah posisi, lalu tarik sudutnya untuk ubah ukuran atau putar.
+            Geser gambar untuk pindah posisi, cubit 2 jari di HP untuk zoom in/out, atau tarik sudutnya untuk ubah ukuran &amp; putar.
           </p>
         </Section>
 

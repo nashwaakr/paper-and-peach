@@ -75,7 +75,25 @@ export async function addImageFromUrl(canvas: Canvas, url: string) {
     (canvas.getHeight() * 0.7) / (img.height || 1),
     1
   );
-  img.scale(scale);
+  img.set({
+    scaleX: scale,
+    scaleY: scale,
+    lockUniScaling: true,
+    cornerSize: 14,
+    touchCornerSize: 32,
+    transparentCorners: false,
+    cornerColor: '#141414',
+    cornerStrokeColor: '#FFFFFF',
+    borderColor: '#141414',
+    borderScaleFactor: 1.5,
+  });
+  // Sembunyikan handle sisi tengah agar foto tidak tertarik/gepeng (hanya zoom proporsional)
+  img.setControlsVisibility({
+    ml: false,
+    mr: false,
+    mt: false,
+    mb: false,
+  });
   canvas.add(img);
   canvas.centerObject(img);
   canvas.setActiveObject(img);

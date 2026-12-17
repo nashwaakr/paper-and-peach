@@ -1,8 +1,8 @@
 'use client';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { X, Minus, Plus, CheckCircle2, Ruler } from 'lucide-react';
+import { X, Minus, Plus, CheckCircle2, Ruler, ChevronDown } from 'lucide-react';
 import { useStudioStore } from '@/store/useStudioStore';
 import { useCartStore, type CartItem } from '@/store/useCartStore';
 import { mockProducts } from '@/lib/data';
@@ -49,6 +49,15 @@ function OrderDialog({ snapshot, onClose }: { snapshot: OrderSnapshot; onClose: 
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
   const [showSizePreview, setShowSizePreview] = useState(false);
+  const sizePreviewRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showSizePreview) return;
+    const frame = requestAnimationFrame(() => {
+      sizePreviewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [showSizePreview]);
 
   const parsedSizeMm =
     parseInt((canvasConfig.sizeLabel ?? '32mm').replace(/[^\d]/g, ''), 10) || 32;
@@ -140,7 +149,7 @@ function OrderDialog({ snapshot, onClose }: { snapshot: OrderSnapshot; onClose: 
               Siap Cetak Desainmu
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="flex flex-col items-center gap-3">
+              <div className="flex flex-col items-center gap-3 md:order-1">
                 <div
                   className="w-full max-w-[240px] aspect-square rounded-[18px] border border-[var(--line)] p-3 flex items-center justify-center"
                   style={{
@@ -161,17 +170,50 @@ function OrderDialog({ snapshot, onClose }: { snapshot: OrderSnapshot; onClose: 
                 </p>
                 <button
                   type="button"
+                  aria-expanded={showSizePreview}
+                  aria-controls="order-size-preview"
                   onClick={() => setShowSizePreview((v) => !v)}
-                  className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-full text-xs font-semibold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--ink)] transition"
+                  className={`inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-full text-xs font-semibold border transition-colors ${
+                    showSizePreview
+                      ? 'bg-[var(--ink)] border-[var(--ink)] text-white'
+                      : 'bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:border-[var(--ink)]'
+                  }`}
                 >
                   <Ruler className="w-3.5 h-3.5" aria-hidden="true" />
-                  {showSizePreview
-                    ? 'Tutup Perbandingan Ukuran'
-                    : `Cek Ukuran Asli (${canvasConfig.sizeLabel})`}
+                  <span>
+                    {showSizePreview
+                      ? 'Tutup Perbandingan Ukuran'
+                      : `Cek Ukuran Asli (${canvasConfig.sizeLabel})`}
+                  </span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                      showSizePreview ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
                 </button>
               </div>
 
-              <div className="flex flex-col gap-4">
+              {showSizePreview && (
+                <div
+                  id="order-size-preview"
+                  ref={sizePreviewRef}
+                  className="md:col-span-2 md:order-3 pt-4 md:pt-6 border-t border-[var(--line)] animate-fade-up"
+                >
+                  <SizeGuideVisualizer
+                    selectedSizeMm={parsedSizeMm}
+                    selectedShape={canvasConfig.shape}
+                    designPreviewUrl={preview}
+                    allowCustomSlider={false}
+                    showPresetButtons={false}
+                    showShapeControls={false}
+                    compact
+                    initialScene="coin"
+                  />
+                </div>
+              )}
+
+              <div className="flex flex-col gap-4 md:order-2">
                 {isEmpty && (
                   <p className="text-xs sm:text-sm rounded-[12px] bg-[#FFE066] text-[#141414] px-4 py-3 font-medium">
                     Kanvas masih kosong. Tambahkan foto, teks, atau bentuk dulu ya.
@@ -288,21 +330,6 @@ function OrderDialog({ snapshot, onClose }: { snapshot: OrderSnapshot; onClose: 
                 </div>
               </div>
             </div>
-
-            {showSizePreview && (
-              <div className="mt-6 pt-6 border-t border-[var(--line)]">
-                <SizeGuideVisualizer
-                  selectedSizeMm={parsedSizeMm}
-                  selectedShape={canvasConfig.shape}
-                  designPreviewUrl={preview}
-                  allowCustomSlider={false}
-                  showPresetButtons={false}
-                  showShapeControls={false}
-                  compact
-                  initialScene="coin"
-                />
-              </div>
-            )}
           </>
         )}
       </div>

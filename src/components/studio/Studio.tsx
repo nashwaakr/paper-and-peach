@@ -171,7 +171,7 @@ function Workspace() {
         <div className="w-full p-4 sm:p-6 flex flex-col items-center justify-center lg:flex-1">
           <StudioCanvas />
           <p className="mt-2.5 text-[11px] text-[var(--mute)] text-center">
-            Geser gambar dengan jari, lalu tarik sudut kotak untuk ubah ukuran atau putar. Garis putus-putus adalah batas potong.
+            Geser gambar dengan 1 jari, cubit 2 jari untuk zoom in/out, atau tarik sudut untuk ubah ukuran &amp; putar. Garis putus-putus adalah batas potong.
           </p>
         </div>
 
