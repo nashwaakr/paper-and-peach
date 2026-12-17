@@ -30,6 +30,7 @@ function StudioPage() {
   const hydrated = useHydrated(useCartStore);
   const cartCount = useCartStore((s) => s.getItemCount());
 
+  const isA5 = canvasConfig.mode === 'a5-sheet';
   const shapeLabel =
     canvasConfig.shape === 'round'
       ? 'Bulat'
@@ -55,7 +56,7 @@ function StudioPage() {
                   Studio Desain
                 </h1>
                 <p className="text-[11px] sm:text-xs text-[var(--mute)] truncate">
-                  {shapeLabel} · {canvasConfig.sizeLabel}
+                  {isA5 ? 'Lembar A5 · 148 × 210 mm (5 Stiker)' : `${shapeLabel} · ${canvasConfig.sizeLabel}`}
                 </p>
               </div>
             </div>
@@ -66,7 +67,10 @@ function StudioPage() {
                 aria-label="Simpan PNG"
                 title="Simpan PNG"
                 disabled={!canvas}
-                onClick={() => canvas && exportPng(canvas)}
+                onClick={() =>
+                  canvas &&
+                  exportPng(canvas, isA5 ? 'paper-and-peach-a5-5-stiker' : 'paper-and-peach-sticker')
+                }
                 className="min-w-[44px] min-h-[44px] px-2.5 sm:px-3.5 rounded-full border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--ink)] inline-flex items-center justify-center gap-1.5 text-xs font-semibold disabled:opacity-45"
               >
                 <Download className="w-4 h-4 shrink-0" aria-hidden="true" />

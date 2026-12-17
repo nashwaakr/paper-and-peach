@@ -4,12 +4,16 @@ import { addImageFromUrl } from '@/lib/studioActions';
 
 export type ToolType = 'select' | 'upload' | 'text' | 'draw' | 'elements' | 'photobooth';
 export type StickerShape = 'round' | 'square' | 'heart';
+export type CanvasMode = 'single' | 'a5-sheet';
 
 export interface CanvasConfig {
+  mode?: CanvasMode; // 'single' (pin/stiker satuan) | 'a5-sheet' (5 stiker di 1 lembar A5)
   shape: StickerShape;
-  size: number; // ukuran area potong (px)
+  size: number; // lebar area potong (px) atau lebar kertas A5 (592 px)
+  height?: number; // tinggi kertas A5 (840 px); kosong = sama dengan size (persegi)
   bleed: number; // margin bleed di setiap sisi (px)
-  sizeLabel?: string; // ukuran fisik, mis. "32mm"
+  sizeLabel?: string; // ukuran fisik, mis. "32mm" atau "A5 (5 Stiker)"
+  slotCount?: number; // jumlah slot panduan di mode A5 (default 5)
 }
 
 export interface LayerInput {
@@ -44,6 +48,9 @@ interface StudioState {
   canvas: Canvas | null;
   hasSelection: boolean;
   activeText: ActiveText | null;
+  imageCount: number;
+  filledSlots: boolean[];
+  showGuides: boolean;
 
   color: string; // warna untuk teks & elemen
   brushColor: string; // warna coretan
@@ -61,6 +68,8 @@ interface StudioState {
   setCanvas: (c: Canvas | null) => void;
   setHasSelection: (v: boolean) => void;
   setActiveText: (t: ActiveText | null) => void;
+  setCanvasStats: (imageCount: number, filledSlots: boolean[]) => void;
+  setShowGuides: (v: boolean) => void;
   setColor: (c: string) => void;
   setBrushColor: (c: string) => void;
   setBrushSize: (n: number) => void;
@@ -74,11 +83,14 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   uploads: [],
   pendingImages: [],
   setupComplete: false,
-  canvasConfig: { shape: 'round', size: 500, bleed: 20, sizeLabel: '32mm' },
+  canvasConfig: { mode: 'single', shape: 'round', size: 500, bleed: 20, sizeLabel: '32mm' },
   selectedTool: 'upload',
   canvas: null,
   hasSelection: false,
   activeText: null,
+  imageCount: 0,
+  filledSlots: [false, false, false, false, false],
+  showGuides: true,
 
   color: '#3B2A20',
   brushColor: '#FF8A65',
@@ -100,6 +112,8 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   setCanvas: (c) => set({ canvas: c }),
   setHasSelection: (v) => set({ hasSelection: v }),
   setActiveText: (t) => set({ activeText: t }),
+  setCanvasStats: (imageCount, filledSlots) => set({ imageCount, filledSlots }),
+  setShowGuides: (v) => set({ showGuides: v }),
   setColor: (c) => set({ color: c }),
   setBrushColor: (c) => set({ brushColor: c }),
   setBrushSize: (n) => set({ brushSize: n }),

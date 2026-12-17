@@ -1,19 +1,23 @@
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Upload, X, Maximize, Minimize, Camera } from 'lucide-react';
+import { Upload, X, Maximize, Minimize, Camera, Check, Plus, LayoutGrid, Copy } from 'lucide-react';
 import { useStudioStore } from '@/store/useStudioStore';
 import { ColorPicker } from './ColorPicker';
 import { ACCEPTED_TYPES, MAX_UPLOAD_BYTES, fileToDataUrl } from '@/lib/image';
 import type { OriginalDesign } from '@/types/originalDesign';
 import {
+  A5_SHEET,
   addImageFromUrl,
+  autoArrangeA5Stickers,
+  duplicateSelected,
   fitSelectedImage,
   addShape,
   addText,
   applyColorToSelection,
   applyTextStyle,
   readActiveText,
+  selectA5SlotObject,
   setActiveTextContent,
   setBackground,
   type ElementKind,
@@ -46,6 +50,7 @@ const primaryBtn =
 export function ToolPanel() {
   const {
     canvas,
+    canvasConfig,
     selectedTool,
     setTool,
     hasSelection,
@@ -62,9 +67,13 @@ export function ToolPanel() {
     uploads,
     addUpload,
     removeUpload,
+    imageCount,
+    filledSlots,
   } = useStudioStore();
 
+  const isA5 = canvasConfig.mode === 'a5-sheet';
   const fileRef = useRef<HTMLInputElement>(null);
+  const pendingSlotRef = useRef<number | undefined>(undefined);
   const [text, setText] = useState('');
   const [font, setFont] = useState(FONTS[0]);
   const [fontSize, setFontSize] = useState(56);
@@ -106,14 +115,23 @@ export function ToolPanel() {
   };
 
   const handleFiles = async (files: FileList | File[]) => {
-    if (!canvas) return;
+    if (!canvas) {
+      pendingSlotRef.current = undefined;
+      return;
+    }
     const list = Array.from(files);
-    if (!list.length) return;
+    if (!list.length) {
+      pendingSlotRef.current = undefined;
+      return;
+    }
+    const targetSlot = pendingSlotRef.current;
+    pendingSlotRef.current = undefined;
     setError('');
     setUploading(true);
     const problems: string[] = [];
     let added = 0;
-    for (const file of list) {
+    for (let i = 0; i < list.length; i++) {
+      const file = list[i];
       if (!ACCEPTED_TYPES.includes(file.type)) {
         problems.push(`${file.name}: format harus PNG, JPG, WebP, GIF, atau SVG.`);
         continue;
@@ -124,7 +142,11 @@ export function ToolPanel() {
       }
       try {
         const src = await fileToDataUrl(file);
-        await addImageFromUrl(canvas, src);
+        await addImageFromUrl(
+          canvas,
+          src,
+          i === 0 && typeof targetSlot === 'number' ? { slotIndex: targetSlot } : undefined
+        );
         addUpload({
           id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
           name: file.name,
@@ -137,7 +159,12 @@ export function ToolPanel() {
     }
     setUploading(false);
     if (problems.length) setError(problems.join(' '));
-    if (added) setTool('select');
+    if (added && !isA5) setTool('select');
+  };
+
+  const triggerFilePick = (slotIndex?: number) => {
+    pendingSlotRef.current = slotIndex;
+    fileRef.current?.click();
   };
 
   const activeIsImage =
@@ -148,7 +175,7 @@ export function ToolPanel() {
   if (selectedTool === 'select') {
     body = (
       <>
-        <Section title="Warna Latar">
+        <Section title={isA5 ? 'Warna Kertas A5' : 'Warna Latar'}>
           <ColorPicker
             value={bgColor}
             onChange={(c) => {
@@ -187,7 +214,7 @@ export function ToolPanel() {
           <button
             type="button"
             disabled={!canvas || uploading}
-            onClick={() => fileRef.current?.click()}
+            onClick={() => triggerFilePick(undefined)}
             onDragOver={(e) => {
               e.preventDefault();
               setDragging(true);
@@ -203,16 +230,79 @@ export function ToolPanel() {
             }`}
           >
             <Upload size={24} aria-hidden="true" />
-            <span className="text-sm">{uploading ? 'Memasang...' : 'Pilih gambar dari galeri'}</span>
+            <span className="text-sm">
+              {uploading
+                ? 'Memasang...'
+                : isA5
+                  ? 'Tambah gambar (bisa pilih 5 sekaligus)'
+                  : 'Pilih gambar dari galeri'}
+            </span>
             <span className="text-xs font-normal text-[var(--mute)]">
               PNG, JPG, WebP, GIF, SVG · maks 10 MB
             </span>
           </button>
           {error && <p className="text-xs text-[#B91C1C] mt-3">{error}</p>}
           <p className="text-xs text-[var(--mute)] mt-3 leading-relaxed">
-            Geser gambar untuk pindah posisi, cubit 2 jari di HP untuk zoom in/out, atau tarik sudutnya untuk ubah ukuran &amp; putar.
+            {isA5
+              ? 'Setiap gambar otomatis masuk ke slot kosong kertas A5. Kamu bisa geser, zoom, atau putar bebas.'
+              : 'Geser gambar untuk pindah posisi, cubit 2 jari di HP untuk zoom in/out, atau tarik sudutnya untuk ubah ukuran & putar.'}
           </p>
         </Section>
+
+        {isA5 && (
+          <Section title={`5 Slot Stiker A5 (${imageCount}/5)`}>
+            <div className="grid grid-cols-5 gap-1.5 mb-2.5">
+              {A5_SHEET.slots.map((slot, idx) => {
+                const isFilled = Boolean(filledSlots[idx]);
+                return (
+                  <button
+                    key={slot.id}
+                    type="button"
+                    disabled={!canvas || uploading}
+                    title={isFilled ? `Pilih stiker di slot ${slot.id}` : `Isi slot ${slot.id}`}
+                    onClick={() => {
+                      if (!canvas) return;
+                      if (isFilled && selectA5SlotObject(canvas, idx)) return;
+                      triggerFilePick(idx);
+                    }}
+                    className={`min-h-[44px] rounded-[10px] border text-xs font-semibold inline-flex items-center justify-center gap-0.5 transition-colors ${
+                      isFilled
+                        ? 'bg-[#DCEEE5] border-[#1B4B36]/30 text-[#1B4B36]'
+                        : 'bg-[var(--paper)] border-dashed border-[var(--ink)]/40 text-[var(--ink)] hover:border-[var(--ink)]'
+                    }`}
+                  >
+                    {isFilled ? (
+                      <Check size={12} aria-hidden="true" />
+                    ) : (
+                      <Plus size={12} aria-hidden="true" />
+                    )}
+                    <span>{slot.id}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={!canvas || imageCount === 0}
+                onClick={() => canvas && autoArrangeA5Stickers(canvas)}
+                className="min-h-[44px] rounded-full border border-[var(--line)] bg-[var(--paper)] hover:border-[var(--ink)] text-xs font-semibold text-[var(--ink)] inline-flex items-center justify-center gap-1.5 disabled:opacity-45"
+              >
+                <LayoutGrid size={14} aria-hidden="true" />
+                <span>Rapikan</span>
+              </button>
+              <button
+                type="button"
+                disabled={!canvas || !hasSelection}
+                onClick={() => canvas && void duplicateSelected(canvas)}
+                className="min-h-[44px] rounded-full border border-[var(--line)] bg-[var(--paper)] hover:border-[var(--ink)] text-xs font-semibold text-[var(--ink)] inline-flex items-center justify-center gap-1.5 disabled:opacity-45"
+              >
+                <Copy size={14} aria-hidden="true" />
+                <span>Duplikat</span>
+              </button>
+            </div>
+          </Section>
+        )}
 
         {activeIsImage && (
           <Section title="Atur Foto Terpilih">
@@ -222,14 +312,14 @@ export function ToolPanel() {
                 className="min-h-[44px] rounded-full border border-[var(--line)] bg-[var(--paper)] hover:border-[var(--ink)] text-xs font-semibold text-[var(--ink)] flex items-center justify-center gap-1.5"
                 onClick={() => canvas && fitSelectedImage(canvas, 'fit')}
               >
-                <Minimize size={15} aria-hidden="true" /> Pas (Fit)
+                <Minimize size={15} aria-hidden="true" /> {isA5 ? 'Pas Slot' : 'Pas (Fit)'}
               </button>
               <button
                 type="button"
                 className="min-h-[44px] rounded-full border border-[var(--line)] bg-[var(--paper)] hover:border-[var(--ink)] text-xs font-semibold text-[var(--ink)] flex items-center justify-center gap-1.5"
                 onClick={() => canvas && fitSelectedImage(canvas, 'fill')}
               >
-                <Maximize size={15} aria-hidden="true" /> Penuh (Fill)
+                <Maximize size={15} aria-hidden="true" /> {isA5 ? 'Penuh Slot' : 'Penuh (Fill)'}
               </button>
             </div>
           </Section>

@@ -13,71 +13,31 @@ const loadFabric = () => import('fabric');
 export const HEART_PATH =
   'M50 90 C10 60 0 35 0 25 C0 8 12 0 25 0 C37 0 46 7 50 15 C54 7 63 0 75 0 C88 0 100 8 100 25 C100 35 90 60 50 90 Z';
 
-/** Bentuk stiker: apa pun yang digambar hanya terlihat di dalam bentuk ini. */
-/** Bentuk stiker: apa pun yang digambar hanya terlihat di dalam bentuk ini. */
-export async function createClipPath(shape: StickerShape, total: number) {
-  const { Circle, Rect, Path } = await loadFabric();
-  const center = {
-    left: total / 2,
-    top: total / 2,
-    originX: 'center' as const,
-    originY: 'center' as const,
-    absolutePositioned: true,
-  };
-  if (shape === 'round') {
-    return new Circle({ ...center, radius: total / 2 });
-  }
-  if (shape === 'square') {
-    return new Rect({
-      ...center,
-      width: total,
-      height: total,
-      rx: total * 0.08,
-      ry: total * 0.08,
-    });
-  }
-  const s = total / 100;
-  return new Path(HEART_PATH, { ...center, scaleX: s, scaleY: s });
+/**
+ * Spesifikasi kertas A5 (148 x 210 mm pada skala 4 px/mm = 592 x 840 px)
+ * dengan 5 slot stiker seukuran 58 x 58 mm (232 x 232 px) dan jarak potong merata.
+ */
+export const A5_SHEET = {
+  width: 592,
+  height: 840,
+  margin: 24,
+  slotSize: 232,
+  slotSizeMm: 58,
+  slots: [
+    { id: 1, x: 40, y: 40, size: 232, cx: 156, cy: 156 },
+    { id: 2, x: 320, y: 40, size: 232, cx: 436, cy: 156 },
+    { id: 3, x: 40, y: 304, size: 232, cx: 156, cy: 420 },
+    { id: 4, x: 320, y: 304, size: 232, cx: 436, cy: 420 },
+    { id: 5, x: 180, y: 568, size: 232, cx: 296, cy: 684 },
+  ] as const,
+};
+
+export function isA5Canvas(canvas: Canvas) {
+  return canvas.getHeight() > canvas.getWidth();
 }
 
-/** Latar stiker. Selalu menjadi objek pertama (index 0) di canvas. */
-export async function addBackground(canvas: Canvas, color: string, total: number) {
-  const { Rect } = await loadFabric();
-  const bg = new Rect({
-    left: total / 2,
-    top: total / 2,
-    originX: 'center',
-    originY: 'center',
-    width: total,
-    height: total,
-    fill: color,
-    selectable: false,
-    evented: false,
-    hoverCursor: 'default',
-  });
-  canvas.add(bg);
-}
-
-export function setBackground(canvas: Canvas, color: string) {
-  const bg = canvas.getObjects()[0];
-  if (bg) {
-    bg.set('fill', color);
-    canvas.requestRenderAll();
-  }
-}
-
-/** Upload gambar dari file, lalu taruh di tengah canvas. */
-export async function addImageFromUrl(canvas: Canvas, url: string) {
-  const { FabricImage } = await loadFabric();
-  const img = await FabricImage.fromURL(url, { crossOrigin: 'anonymous' });
-  const scale = Math.min(
-    (canvas.getWidth() * 0.7) / (img.width || 1),
-    (canvas.getHeight() * 0.7) / (img.height || 1),
-    1
-  );
+function applyImageControls(img: FabricObject) {
   img.set({
-    scaleX: scale,
-    scaleY: scale,
     lockUniScaling: true,
     cornerSize: 14,
     touchCornerSize: 32,
@@ -94,9 +54,228 @@ export async function addImageFromUrl(canvas: Canvas, url: string) {
     mt: false,
     mb: false,
   });
+}
+
+/** Bentuk stiker atau lembar A5: apa pun yang digambar hanya terlihat di dalam area ini. */
+export async function createClipPath(shape: StickerShape, width: number, height = width) {
+  const { Circle, Rect, Path } = await loadFabric();
+  const center = {
+    left: width / 2,
+    top: height / 2,
+    originX: 'center' as const,
+    originY: 'center' as const,
+    absolutePositioned: true,
+  };
+  if (height !== width) {
+    return new Rect({ ...center, width, height });
+  }
+  if (shape === 'round') {
+    return new Circle({ ...center, radius: width / 2 });
+  }
+  if (shape === 'square') {
+    return new Rect({
+      ...center,
+      width,
+      height,
+      rx: width * 0.08,
+      ry: width * 0.08,
+    });
+  }
+  const s = width / 100;
+  return new Path(HEART_PATH, { ...center, scaleX: s, scaleY: s });
+}
+
+/** Latar stiker / kertas A5. Selalu menjadi objek pertama (index 0) di canvas. */
+export async function addBackground(canvas: Canvas, color: string, width: number, height = width) {
+  const { Rect } = await loadFabric();
+  const bg = new Rect({
+    left: width / 2,
+    top: height / 2,
+    originX: 'center',
+    originY: 'center',
+    width,
+    height,
+    fill: color,
+    selectable: false,
+    evented: false,
+    hoverCursor: 'default',
+  });
+  canvas.add(bg);
+}
+
+export function setBackground(canvas: Canvas, color: string) {
+  const bg = canvas.getObjects()[0];
+  if (bg) {
+    bg.set('fill', color);
+    canvas.requestRenderAll();
+  }
+}
+
+/** Daftar objek gambar buatan user di canvas (latar tidak dihitung). */
+export function getUserImages(canvas: Canvas): FabricObject[] {
+  return canvas
+    .getObjects()
+    .slice(1)
+    .filter((o) => o.type?.toLowerCase() === 'image');
+}
+
+/** Cek slot mana saja (0..4) di lembar A5 yang sudah terisi gambar. */
+export function getA5SlotOccupancy(canvas: Canvas): (FabricObject | null)[] {
+  const images = getUserImages(canvas);
+  const threshold = A5_SHEET.slotSize * 0.58;
+  return A5_SHEET.slots.map((slot) => {
+    let best: FabricObject | null = null;
+    let bestDist = threshold;
+    for (const img of images) {
+      const center = img.getCenterPoint();
+      const d = Math.hypot(center.x - slot.cx, center.y - slot.cy);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = img;
+      }
+    }
+    return best;
+  });
+}
+
+export function findNextEmptyA5SlotIndex(canvas: Canvas): number {
+  const occupied = getA5SlotOccupancy(canvas);
+  return occupied.findIndex((o) => o === null);
+}
+
+/** Pilih objek stiker yang berada di slot A5 tertentu. */
+export function selectA5SlotObject(canvas: Canvas, slotIndex: number): boolean {
+  const occupied = getA5SlotOccupancy(canvas);
+  const target = occupied[slotIndex];
+  if (!target) return false;
+  canvas.setActiveObject(target);
+  canvas.requestRenderAll();
+  return true;
+}
+
+/** Upload gambar dari file. Di mode A5 otomatis ditempatkan di slot kosong berikutnya. */
+export async function addImageFromUrl(
+  canvas: Canvas,
+  url: string,
+  options?: { slotIndex?: number }
+) {
+  const { FabricImage } = await loadFabric();
+  const img = await FabricImage.fromURL(url, { crossOrigin: 'anonymous' });
+  applyImageControls(img);
+
+  if (isA5Canvas(canvas)) {
+    const requestedSlot = options?.slotIndex;
+    const slotIdx =
+      typeof requestedSlot === 'number' &&
+      requestedSlot >= 0 &&
+      requestedSlot < A5_SHEET.slots.length
+        ? requestedSlot
+        : findNextEmptyA5SlotIndex(canvas);
+
+    const maxSlotEdge = A5_SHEET.slotSize * 0.9;
+    const scale = Math.min(
+      maxSlotEdge / (img.width || 1),
+      maxSlotEdge / (img.height || 1),
+      1
+    );
+    img.set({
+      scaleX: scale,
+      scaleY: scale,
+      originX: 'center',
+      originY: 'center',
+    });
+
+    if (slotIdx >= 0) {
+      const slot = A5_SHEET.slots[slotIdx];
+      img.set({ left: slot.cx, top: slot.cy });
+    } else {
+      const extraCount = Math.max(0, getUserImages(canvas).length - A5_SHEET.slots.length);
+      const offset = (extraCount % 5) * 18;
+      img.set({
+        left: canvas.getWidth() / 2 + offset,
+        top: canvas.getHeight() / 2 + offset,
+      });
+    }
+
+    canvas.add(img);
+    img.setCoords();
+    canvas.setActiveObject(img);
+    canvas.requestRenderAll();
+    return;
+  }
+
+  const scale = Math.min(
+    (canvas.getWidth() * 0.7) / (img.width || 1),
+    (canvas.getHeight() * 0.7) / (img.height || 1),
+    1
+  );
+  img.set({
+    scaleX: scale,
+    scaleY: scale,
+  });
   canvas.add(img);
   canvas.centerObject(img);
   canvas.setActiveObject(img);
+  canvas.requestRenderAll();
+}
+
+/** Rapikan hingga 5 gambar di kanvas A5 tepat ke 5 posisi slot stiker. */
+export function autoArrangeA5Stickers(canvas: Canvas) {
+  if (!isA5Canvas(canvas)) return;
+  const images = getUserImages(canvas);
+  if (!images.length) return;
+
+  const maxSlotEdge = A5_SHEET.slotSize * 0.9;
+  images.slice(0, A5_SHEET.slots.length).forEach((img, idx) => {
+    const slot = A5_SHEET.slots[idx];
+    const scale = Math.min(
+      maxSlotEdge / (img.width || 1),
+      maxSlotEdge / (img.height || 1)
+    );
+    img.set({ scaleX: scale, scaleY: scale, angle: 0 });
+    const pt = img.getCenterPoint();
+    pt.x = slot.cx;
+    pt.y = slot.cy;
+    img.setPositionByOrigin(pt, 'center', 'center');
+    img.setCoords();
+  });
+  canvas.requestRenderAll();
+}
+
+/** Duplikat objek terpilih. Di mode A5 otomatis masuk ke slot kosong berikutnya. */
+export async function duplicateSelected(canvas: Canvas) {
+  const active = canvas.getActiveObject();
+  if (!active) return;
+
+  const clone = await active.clone();
+  if (clone.type?.toLowerCase() === 'image') {
+    applyImageControls(clone);
+  }
+
+  if (isA5Canvas(canvas)) {
+    const nextSlot = findNextEmptyA5SlotIndex(canvas);
+    if (nextSlot >= 0) {
+      const slot = A5_SHEET.slots[nextSlot];
+      const pt = clone.getCenterPoint();
+      pt.x = slot.cx;
+      pt.y = slot.cy;
+      clone.setPositionByOrigin(pt, 'center', 'center');
+    } else {
+      clone.set({
+        left: Math.min(canvas.getWidth() - 40, (clone.left ?? 0) + 24),
+        top: Math.min(canvas.getHeight() - 40, (clone.top ?? 0) + 24),
+      });
+    }
+  } else {
+    clone.set({
+      left: (clone.left ?? 0) + 20,
+      top: (clone.top ?? 0) + 20,
+    });
+  }
+
+  canvas.add(clone);
+  clone.setCoords();
+  canvas.setActiveObject(clone);
   canvas.requestRenderAll();
 }
 
@@ -105,13 +284,42 @@ export function countDesignObjects(canvas: Canvas) {
   return Math.max(0, canvas.getObjects().length - 1);
 }
 
-/** Pas-kan gambar terpilih ke area stiker: 'fit' = utuh, 'fill' = penuh (sisi lebih ditutup bentuk). */
+/** Jumlah gambar buatan pengguna di canvas. */
+export function countImageObjects(canvas: Canvas) {
+  return getUserImages(canvas).length;
+}
+
+/** Pas-kan gambar terpilih ke area stiker (atau slot terdekat di lembar A5). */
 export function fitSelectedImage(canvas: Canvas, mode: 'fit' | 'fill') {
   const obj = canvas.getActiveObject();
   if (!obj || obj.type?.toLowerCase() !== 'image') return;
   const w = obj.width || 1;
   const h = obj.height || 1;
   const pick = mode === 'fit' ? Math.min : Math.max;
+
+  if (isA5Canvas(canvas)) {
+    const center = obj.getCenterPoint();
+    let nearest: (typeof A5_SHEET.slots)[number] = A5_SHEET.slots[0];
+    let nearestDist = Infinity;
+    for (const slot of A5_SHEET.slots) {
+      const d = Math.hypot(center.x - slot.cx, center.y - slot.cy);
+      if (d < nearestDist) {
+        nearestDist = d;
+        nearest = slot;
+      }
+    }
+    const targetBox = mode === 'fit' ? nearest.size * 0.92 : nearest.size;
+    const scale = pick(targetBox / w, targetBox / h);
+    obj.set({ scaleX: scale, scaleY: scale, angle: 0 });
+    const pt = obj.getCenterPoint();
+    pt.x = nearest.cx;
+    pt.y = nearest.cy;
+    obj.setPositionByOrigin(pt, 'center', 'center');
+    obj.setCoords();
+    canvas.requestRenderAll();
+    return;
+  }
+
   const scale = pick(canvas.getWidth() / w, canvas.getHeight() / h);
   obj.set({ scaleX: scale, scaleY: scale, angle: 0 });
   canvas.centerObject(obj);
